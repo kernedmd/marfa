@@ -36,7 +36,8 @@ def home(tmp_path, monkeypatch):
                         lambda wait_secs=None: (True, "кодер на посту (шов)"))
     monkeypatch.setattr(repair, "release", lambda: "кодер лёг (шов)")
     monkeypatch.setattr(customtools, "_scan_cache",
-                        {"ts": 0.0, "tools": []})
+                        {"ts": 0.0, "stamp": None, "tools": [],
+                         "broken": []})
     progress.reset()
     return tmp_path
 

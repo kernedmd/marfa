@@ -536,6 +536,21 @@ def _immutable_refusal(p: Path) -> "str | None":
     return None
 
 
+def last_patch_number() -> Optional[int]:
+    """КРУГ 39 (аудит 417): номер последнего патча — ДАННЫЕ песочницы.
+    Мастерская прежде выковыривала номер регексом из человеческой фразы
+    кодера «патч №N ГОТОВ» — смена формулировки отчёта ломала совет
+    «примени патч N» (Ф184: дом советует команду, которой нет). Под
+    замком конвейера: параллельный ход не подсунет чужой номер."""
+    with _CONV_LOCK:
+        try:
+            nums = [int(p.name) for p in config.PATCHES_DIR.iterdir()
+                    if p.is_dir() and p.name.isdigit()]
+        except OSError:
+            return None
+        return max(nums) if nums else None
+
+
 def _next_patch_dir() -> Path:
     config.PATCHES_DIR.mkdir(parents=True, exist_ok=True)
     # С2 аудита-6: name[:4] ломался за 9999 («10000» → «1000» → коллизия).
@@ -1312,6 +1327,22 @@ def _smoke_test(target: Path) -> tuple:
     # кривой инструмент не живёт в доме ни секунды
     try:
         if "customtools" in [p.lower() for p in target.parts]:
+            # КРУГ 39 (аудит 418): страж формы ПО ТЕКСТУ — до pytest.
+            # Золотой якорь круга 26 остаётся, но больше не единственная
+            # защита: якорь — файл, его может не быть (аудит 413: без
+            # test_krug26 пустышка проходила py_compile и ложилась в
+            # мастерскую с обещанием «инструмент появится»). Структурный
+            # страж живёт в самом доме: форма + запрещённые импорты +
+            # потолок строк — тот же, что у скана.
+            try:
+                from core import customtools as _ct
+                if _ct.form_from_text(target) is None:
+                    return False, ("форма инструмента не прошла (страж "
+                                   "мастерской: TOOL_NAME/TOOL_ABOUT/run, "
+                                   "имя файла, запрещённые импорты, "
+                                   "потолок строк) — патч откатан")
+            except Exception:
+                pass
             anchor = config.HOME_DIR / "tests" / "test_krug26_circle.py"
             if anchor.is_file() and str(Path("tests") / anchor.name) \
                     not in files:

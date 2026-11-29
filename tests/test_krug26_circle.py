@@ -64,9 +64,12 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(repair, "ensure_server",
                         lambda wait_secs=None: (True, "кодер на посту (шов)"))
     monkeypatch.setattr(repair, "release", lambda: "кодер лёг (шов)")
-    # кеш скана мастерской — свежий каждому тесту (орган живёт модулем)
+    # кеш скана мастерской — свежий каждому тесту (орган живёт модулем);
+    # КРУГ 39: формат кэша вырос — stamp (факт папки) и broken (файлы без
+    # формы) — оба ключа обязаны быть в свежем кэше
     monkeypatch.setattr(customtools, "_scan_cache",
-                        {"ts": 0.0, "tools": []})
+                        {"ts": 0.0, "stamp": None, "tools": [],
+                         "broken": []})
     progress.reset()
     return tmp_path
 
@@ -348,15 +351,22 @@ def test_f161_tool_lives_after_apply(home, monkeypatch):
 
 
 def test_f161_broken_tool_skipped_honestly(home):
-    """Больной модуль не роняет дом: витрина честно пропускает, вызов
-    неизвестного — обычное «неизвестный инструмент»."""
+    """Больной модуль не роняет дом: витрина честно пропускает.
+
+    КРУГ 39 (аудит 415, контракт обновлён): прежде больной был
+    «неизвестным инструментом» (call — None); теперь файл есть, но
+    форму не прошёл — вызов отвечает ДИАГНОСТИКОЙ, витрина — списком
+    «сломаны». И главное: скан читает ТЕКСТ (AST), подъёма модуля
+    больше нет вовсе — «raise» на верхнем уровне не исполняется."""
     d = Path(config.HOME_DIR) / "core" / "customtools"
     d.mkdir(parents=True, exist_ok=True)
     (d / "sick.py").write_text("raise RuntimeError('болен')\n",
                                encoding="utf-8")
-    assert customtools.names() == []
+    assert customtools.names() == []          # живых — нет
     r = customtools.call("sick", {})
-    assert r is None, "больной не зовётся — его нет в списке живых"
+    assert r is not None, "больной ≠ неизвестный: файл лежит — говорим почему"
+    assert "форму не прошёл" in r
+    assert "sick" in customtools.broken_names()
 
 
 def test_f161_vitrina_command(home):

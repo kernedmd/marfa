@@ -67,18 +67,24 @@ def test_manual_command_names_own_interpreter():
 
 def test_whitelist_is_requirements_subset():
     """Аптечка ставит ТОЛЬКО пакеты, заявленные в requirements.txt —
-    иначе «поставь <что-нибудь>» станет дырой в дом."""
+    иначе «поставь <что-нибудь>» станет дырой в дом. КРУГ 39: список
+    переехал в config.APTEKA_PINNED (единый источник), значения —
+    кортежи (пакет, пиннинг)."""
     req = Path(__file__).resolve().parents[1] / "requirements.txt"
     text = req.read_text(encoding="utf-8")
-    for pkg in selfcare.KNOWN_MODULES.values():
+    from core import config
+    for pkg in [rec[0] for rec in config.APTEKA_PINNED.values()]:
         assert pkg in text, "аптечка ставит незаявленное: " + pkg
 
 
 def test_ensure_unknown_module_refused(monkeypatch):
     """Незнакомый модуль — отказ без единого вызова pip: whitelist
-    читает код, а не текст задания."""
+    читает код, а не текст задания. КРУГ 39: шов — _module_status
+    (трёхзначный диагноз) + interpreter_is_ours."""
     calls = []
-    monkeypatch.setattr(selfcare, "module_version", lambda name: None)
+    monkeypatch.setattr(selfcare, "module_status",
+                        lambda name: ("absent", None, None))
+    monkeypatch.setattr(selfcare, "interpreter_is_ours", lambda: True)
     monkeypatch.setattr(selfcare, "_run_pip",
                         lambda cmd, timeout: calls.append(cmd) or (0, ""))
     rep = selfcare.ensure_module("torch_superhack")
@@ -90,7 +96,9 @@ def test_ensure_unknown_module_refused(monkeypatch):
 def test_ensure_already_present_no_pip(monkeypatch):
     """Модуль уже стоит — pip не дёргается вовсе (идемпотентность)."""
     calls = []
-    monkeypatch.setattr(selfcare, "module_version", lambda name: "4.10")
+    monkeypatch.setattr(selfcare, "module_status",
+                        lambda name: ("ok", "4.10", None))
+    monkeypatch.setattr(selfcare, "interpreter_is_ours", lambda: True)
     monkeypatch.setattr(selfcare, "_run_pip",
                         lambda cmd, timeout: calls.append(cmd) or (0, ""))
     rep = selfcare.ensure_module("cv2")
@@ -102,15 +110,17 @@ def test_ensure_already_present_no_pip(monkeypatch):
 # ---------- установка: успех, вранье pip, честный отказ ----------
 
 def test_ensure_install_success(monkeypatch):
-    """Нет модуля → pip своего venv → импорт подтвердил → отчёт с секундами."""
-    state = {"ver": None}
-    monkeypatch.setattr(selfcare, "module_version",
-                        lambda name: state["ver"])
+    """Нет модуля → pip своего venv → импорт подтвердил → отчёт с секундами.
+    КРУГ 39: шов — _module_status (до pip — absent, после — ok)."""
+    state = {"status": ("absent", None, None)}
+    monkeypatch.setattr(selfcare, "interpreter_is_ours", lambda: True)
+    monkeypatch.setattr(selfcare, "module_status",
+                        lambda name: state["status"])
     seen = []
 
     def fake_pip(cmd, timeout):
         seen.append(cmd)
-        state["ver"] = "4.10.0"           # pip сработал — модуль появился
+        state["status"] = ("ok", "4.10.0", None)  # pip сработал
         return 0, "Successfully installed opencv-python"
 
     monkeypatch.setattr(selfcare, "_run_pip", fake_pip)
@@ -123,8 +133,10 @@ def test_ensure_install_success(monkeypatch):
 
 def test_ensure_pip_exit_zero_but_no_import_is_failure(monkeypatch):
     """pip соврал « successfully», а импорта нет — значит, НЕТ: истина
-    установки — импорт, а не код возврата."""
-    monkeypatch.setattr(selfcare, "module_version", lambda name: None)
+    установки — импорт, а не код возврата. КРУГ 39: шов — _module_status."""
+    monkeypatch.setattr(selfcare, "module_status",
+                        lambda name: ("absent", None, None))
+    monkeypatch.setattr(selfcare, "interpreter_is_ours", lambda: True)
     monkeypatch.setattr(selfcare, "_run_pip",
                         lambda cmd, timeout: (0, "Successfully installed"))
     rep = selfcare.ensure_module("cv2")
@@ -133,15 +145,20 @@ def test_ensure_pip_exit_zero_but_no_import_is_failure(monkeypatch):
 
 
 def test_ensure_install_failure_honest(monkeypatch):
-    """Сеть спит — честный отказ с хвостом ошибки и командой для рук."""
-    monkeypatch.setattr(selfcare, "module_version", lambda name: None)
+    """Сеть спит — честный отказ с хвостом ошибки и командой для рук.
+    КРУГ 39: команда для рук несёт те же границы, что аптечка
+    (контракт обновлён: --isolated --only-binary и имя пакета)."""
+    monkeypatch.setattr(selfcare, "module_status",
+                        lambda name: ("absent", None, None))
+    monkeypatch.setattr(selfcare, "interpreter_is_ours", lambda: True)
     monkeypatch.setattr(selfcare, "_run_pip",
                         lambda cmd, timeout: (1, "network is unreachable"))
     rep = selfcare.ensure_module("cv2")
     assert rep["ok"] is False and rep["rc"] == 1
     s = selfcare.render_report(rep)
     assert "не смогла" in s and "network is unreachable" in s
-    assert "-m pip install opencv-python" in s   # что делать руками
+    assert "-m pip install" in s and "opencv-python" in s   # что делать руками
+    assert "--isolated" in s and "--only-binary=:all:" in s  # с границами дома
 
 
 def test_render_report_success_names_secs():
