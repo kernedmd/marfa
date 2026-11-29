@@ -110,6 +110,7 @@ from core import config, context, creator_gate, daypulse, diary, eyes, feelings,
 from core import musing, sleep                    # внутренняя жизнь организма (23.11)
 from core import rules                            # законы дома: автор и исполнитель (№40)
 from evolution import lessons                     # журнал уроков: ядерные правила — в каждом ходе (круг 20)
+from evolution import procedure                   # процедура до действия: чек-лист Марфы читает дом перед действием (круг 37)
 from core import notes, shopping, worklog, expenses, habits  # круг 1: быт (Ф11-Ф15)
 from core import birthdays, when                  # круг 2: календарь (Ф16-Ф19)
 from core import password, numeral, units         # круг 3: слова (Ф22-Ф25)
@@ -2893,6 +2894,18 @@ class Agent:
                              "в виду):\n- " + "\n- ".join(_lessons))
         except Exception as e:
             _lesson("контекст-сбой", "уроки: %s: %s" % (type(e).__name__, e))
+        # КРУГ 37: ПРОЦЕДУРА ДО ДЕЙСТВИЯ — чек-лист Марфы
+        # (data\procedure.json) тем же законом хвоста: статика не рвёт
+        # KV-префикс (К10), а процедура видна каждому ходу — и шаги,
+        # и формат подтверждения. Правила Создателя — рядом с её
+        # собственным законом: журнал читает она, процедуру проходит она.
+        try:
+            _proc_block = procedure.prompt_block()
+            if _proc_block:
+                parts.append(_proc_block)
+        except Exception as e:
+            _lesson("контекст-сбой", "процедура: %s: %s"
+                    % (type(e).__name__, e))
         rag = self._rag_lines(user_text)
         if rag:
             parts.append("ПАМЯТЬ (что дом вспомнил по теме — читай, "
@@ -2938,6 +2951,34 @@ class Agent:
 
     def _act(self, action: dict) -> Reply:
         tool = str(action.get("tool") or "")
+        # КРУГ 37 «ПРОЦЕДУРА ДО ДЕЙСТВИЯ»: дом читает чек-лист Марфы
+        # (data\procedure.json) ПЕРЕД действием — протокол Создателя,
+        # дословно: ворота на write_file и ui_action. Файла нет — ворота
+        # спят (никакого саморождения: процедуру рождает Марфа своим
+        # write_file, не дом); появился — просыпаются СЛЕДУЮЩИМ же
+        # действием, без рестарта: файл читается у каждого действия.
+        # Действие обязано нести поле "procedure" — подтверждения ВСЕХ
+        # шагов (цитата шага = пройденный шаг); нет — честный стоп
+        # голосом Марфы, с непройденными шагами и форматом лекарства.
+        # Ворота — орган, не страж: собственный крах не запирает дом
+        # (действие едет дальше с уроком); замок стража fail-closed,
+        # эти ворота — fail-open с честным следом.
+        if tool in procedure.GATED_TOOLS:
+            try:
+                proc = procedure.load()
+                if proc:
+                    missing = procedure.unconfirmed_steps(
+                        action, procedure.steps(proc))
+                    if missing:
+                        _lesson("процедура-стоп",
+                                "%s: не подтверждено шагов: %d (%s)"
+                                % (tool, len(missing),
+                                   "; ".join(missing)[:160]))
+                        return Reply(procedure.stop_text(missing),
+                                     "python", "procedure_stop")
+            except Exception as e:
+                _lesson("орган-упал", "процедура: %s: %s"
+                        % (type(e).__name__, e))
         # Раунд 3, №5: мозг иногда присылает args строкой/списком/числом
         # — это брак формата, а не повод ронять дом: лечится на месте,
         # урок летит архитектору. Поля-не-строки коверсируются честно:

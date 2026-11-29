@@ -86,7 +86,24 @@ _IMMUTABLE_WRITE = (
     "data/self_write.json",         # Ф75: свобода внедрять себя
     "data/hands_enabled.json",      # моторика рук (кнопка 91)
     "data/screen_watch.json",       # глаза как контекст мозга (Г-3)
+    # КРУГ 37 (протокол Создателя «не трогай journal/lessons.json»):
+    # журнал уроков — книга Создателя (author: Илья, исполнитель —
+    # Марфа). Докстринг круга 34 обещал это давно — код обещание не
+    # держал: write_file в journal\ проходил, и процедура могла
+    # прописаться ПОВЕРХ правил Создателя. Теперь замок держит слово:
+    # правила пишет Илья руками; чек-листы Марфы — отдельными файлами
+    # в data\ (её процедура — data\procedure.json, ворота круга 37).
+    "journal/",                     # lessons.json и будущие книги журнала
 )
+
+# Персональные причины неприкосновенности (для честного текста отказа):
+# общий шаблон говорит про конвейер ремонта — журналу он не подходит,
+# журнал правит Создатель руками, а не ремонтом.
+_IMMUTABLE_REASONS = {
+    "journal/": "журнал уроков — книга Создателя (автор Илья): правила "
+                "пишет Создатель, не инструменты; свои чек-листы держи "
+                "отдельным файлом в data\\ (например, data\\procedure.json)",
+}
 
 def _home_resolved() -> Path:
     return Path(config.HOME_DIR).resolve()
@@ -152,11 +169,11 @@ def check_path(path: str | Path, mode: str = "read") -> Verdict:
         if mode == "write":
             for pref in _IMMUTABLE_WRITE:
                 if rel.startswith(pref):
-                    return Verdict(
-                        "CRITICAL", "deny",
+                    reason = _IMMUTABLE_REASONS.get(pref) or (
                         "неприкосновенное: %s правит только конвейер ремонта "
-                        "(бэкап + дым-тест), не руки" % pref.rstrip("/"),
-                        "path.immutable")
+                        "(бэкап + дым-тест), не руки" % pref.rstrip("/"))
+                    return Verdict("CRITICAL", "deny", reason,
+                                   "path.immutable")
         return Verdict("LOW", "allow", "внутри дома (подпапка)", "path.ok")
     # вне дома, но в системном Temp — это "вне дома", а не системный каталог
     tn = _norm(Path(tempfile.gettempdir()))
