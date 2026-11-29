@@ -111,7 +111,9 @@ def test_screenshot_question_mark(agent, srv):
 # ---------- манифест ----------
 
 def test_manifest_teaches_format_and_screenshot():
-    m = identity.manifest()
+    # КРУГ 40 (№459): якорь — на стройном манифесте (мёртвый manifest()
+    # удалён): шпаргалка формата рук видна мозгу каждым ходом
+    m = identity.manifest_slim()
     assert "СТРОГО одним глаголом в начале" in m
     assert "«сделай скриншот»" in m          # пример запретного — поимённо
-    assert "команда дома «скриншот»" in m
+    assert "команда «скриншот»" in m   # круг 40: точная цитата slim-манифеста

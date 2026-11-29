@@ -498,13 +498,21 @@ def test_agent_house_state_knows_bridge(agent, srv, home):
     assert "говорить вслух" in text         # мозг ЗНАЕТ о новом канале
 
 
-def test_identity_bridge_note_honest(home):
+def test_identity_bridge_note_honest(home, monkeypatch):
+    """КРУГ 40 (№461): мост — по СЕРДЦЕБИЕНИЮ службы, файлы — уточнение.
+    Прежде «построен» судился по файлам при мёртвой службе — зеркало
+    говорило «говори со мной вслух» в пустоту."""
     note = identity.bridge_note()
     assert "модели whisper нет" in note
     (Path(config.MODELS_DIR) / "ggml-large-v3-turbo.bin").write_bytes(b"x")
     lcpp = Path(config.HOME_DIR) / "llama.cpp"
     lcpp.mkdir()
     (lcpp / "whisper-server.exe").write_bytes(b"x")
+    # файлы есть, но пульса нет — «построен» больше не говорится
+    assert "построен" not in identity.bridge_note()
+    from sensors import ear_bridge
+    monkeypatch.setattr(ear_bridge, "state_line",
+                        lambda: "мост ушей: служба жива")
     assert "построен" in identity.bridge_note()
 
 
@@ -514,7 +522,10 @@ def test_identity_report_and_manifest_voice(agent, srv):
     # день-10 (Ф56–Ф60): организм заговорил — прежняя честность «рта
     # нет» СТАЛА ложью; якорь следует за правдой, как и зеркало
     assert "Голос:" in report and "рта нет" not in report
-    manifest = identity.manifest()
-    assert "СЛЫШУ голосом" in manifest             # мозг знает о канале
-    assert "проверь мост" in manifest              # и о команде осмотра
-    assert "скажи вслух" in manifest               # и о своём голосе (Ф56)
+    # КРУГ 40 (№459): мозг читает СТРОЙНЫЙ манифест — якорь на нём
+    slim = identity.manifest_slim()
+    assert "Голосом слышу мост ушей" in slim        # мозг знает о канале
+    assert "скажи вслух" in slim                     # и о своём голосе (Ф56)
+    rep = identity.capabilities_report(memory=None, eyes_ok=True,
+                                       ears_ok=True)
+    assert "проверь мост" in rep                     # команда осмотра — в каталоге

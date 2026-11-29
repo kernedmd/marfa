@@ -109,7 +109,7 @@ def _gate_was_silent() -> bool:
     """Ворота молчали: ни одного урока о процедуре (журнал может жить
     чужой урок — орган памяти честно говорит о своём фоллбэке, это не
     ворота; сверяем именно их след)."""
-    jp = Path(config.EVOLUTION_DIR) / "journal.jsonl"
+    jp = Path(config.JOURNAL_DIR) / "events.jsonl"   # круг 40: журнал под замком
     if not jp.exists():
         return True
     return "процедур" not in jp.read_text(encoding="utf-8")
@@ -133,7 +133,7 @@ def test_bad_json_gates_sleep_with_lesson(agent, home):
     p.write_text("{битый json без закрывающей", encoding="utf-8")
     r = agent._act(_write_action())
     assert "записано" in r.text and r.tool_used == "write_file"
-    taught = (Path(config.EVOLUTION_DIR) / "journal.jsonl"
+    taught = (Path(config.JOURNAL_DIR) / "events.jsonl"
               ).read_text(encoding="utf-8")
     assert "procedure.json битый" in taught
     assert p.read_text(encoding="utf-8") == "{битый json без закрывающей"
@@ -338,6 +338,6 @@ def test_journal_is_creators_book(agent, home):
     r = agent._act(_write_action(path="journal/lessons.json", content="{}"))
     assert "СТРАЖ отказал" in r.text
     assert '"Илья"' in lj.read_text(encoding="utf-8")
-    denied = (Path(config.EVOLUTION_DIR) / "journal.jsonl"
+    denied = (Path(config.JOURNAL_DIR) / "events.jsonl"
               ).read_text(encoding="utf-8")
     assert "страж-отказ" in denied

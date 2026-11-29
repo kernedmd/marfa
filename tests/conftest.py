@@ -41,6 +41,13 @@ def _sandbox(tmp_path, monkeypatch):
     # журнал, прорастали правилами в состояние дома и рвали чужие
     # якоря диеты (живой случай круга 36: «уроков за сутки: 1263»)
     monkeypatch.setattr(config, "EVOLUTION_DIR", data / "evolution")
+    # КРУГ 40 (№479): журнал событий переехал под замок стража —
+    # journal/events.jsonl; без патча батареи читали бы и писали бы в
+    # НАСТОЯЩИЙ журнал dev-дома (журнал событий и книга заповедей —
+    # теперь одна песочница: JOURNAL_DIR + LESSONS_FILE лениво читаются)
+    monkeypatch.setattr(config, "JOURNAL_DIR", tmp_path / "journal")
+    monkeypatch.setattr(config, "LESSONS_FILE",
+                        tmp_path / "journal" / "lessons.json")
     # КРУГ 36: резолюции и файлы органов — тоже песочница. Эти константы
     # вычислены на импорте: тесты калитки/глаз/ремонта писали
     # screen_watch.json, self_write.json и родню в НАСТОЯЩИЙ dev-дом —

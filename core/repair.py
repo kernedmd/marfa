@@ -114,6 +114,19 @@ def server_alive() -> bool:
         return False
 
 
+def model_present() -> bool:
+    """Публичная правда о чулане кодера (круг 40, аудит 471): тело модели
+    на диске? Зеркало (identity.coder_note) спрашивает этим именем —
+    приватная щель _find_model закрыта для чужих модулей; «слуга по
+    вызову» и «слуга готов» — разные состояния, и зеркало обязано их
+    различать (модель есть ≠ бинарник llama-server в сборке ≠ сервер
+    поднят)."""
+    try:
+        return _find_model() is not None
+    except Exception:
+        return False
+
+
 _MODEL_PREFS = ("Q4_K_M", "Q4_K_S", "Q5_K_M", "Q5_K_S", "Q3_K_M", "IQ4",
                 "Q6_K", "Q8_0", "F16")
 

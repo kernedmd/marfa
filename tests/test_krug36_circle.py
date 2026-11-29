@@ -682,7 +682,9 @@ def test_turn_context_capped_with_marker(client, srv):
     ctx = "СТАРЫЙ-ГОЛОВА " + "д" * 5000 + "\nСВЕЖИЙ-ХВОСТ: батарея зелёная"
     client.ask_json("вопрос", turn_context=ctx)
     sent = srv.calls[-1]["messages"][-1]["content"]
-    assert len(sent) < 2400
+    # КРУГ 40: потолок — из закона (TURN_CONTEXT_MAX_CHARS), не из
+    # памяти теста; запас — на маркер и слова Создателя
+    assert len(sent) < int(config.TURN_CONTEXT_MAX_CHARS) + 400
     assert "СВЕЖИЙ-ХВОСТ" in sent          # хвост контекста жив
     assert "обрезано" in sent              # маркер честен
 

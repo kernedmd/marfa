@@ -179,10 +179,13 @@ def test_state_line_only_when_laws_exist(home):
 
 
 def test_manifest_and_selfknowledge_know_rules():
-    m = identity.manifest()
-    assert "ПРАВИЛА ДОМА" in m
-    assert "исполнителем" in m
+    # КРУГ 40 (№459): мёртвый manifest() удалён; «запиши правило» видит
+    # мозг (slim), «Правила дома» с автором и исполнителем — зеркало
+    m = identity.manifest_slim()
     assert "запиши правило" in m
+    rep = identity.capabilities_report(memory=None, eyes_ok=True,
+                                       ears_ok=True)
+    assert "Правила дома" in rep and "исполнителем" in rep
     fast = " ".join(identity.FAST_COMMANDS)
     assert "запиши правило" in fast and "отмени правило" in fast
     report = identity.capabilities_report(memory=None, eyes_ok=True,

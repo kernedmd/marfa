@@ -22,6 +22,9 @@ def home(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(config, "SCHEDULE_STATE_FILE", tmp_path / "data" / "schedule_state.json")
     monkeypatch.setattr(config, "EVOLUTION_DIR", tmp_path / "data" / "evolution")
+    # КРУГ 40 (№479): журнал событий переехал из data\evolution (мозг
+    # мог затереть его write_file'ом) под замок стража — в journal\
+    monkeypatch.setattr(config, "JOURNAL_DIR", tmp_path / "journal")
     monkeypatch.setattr(config, "EARS_LOG_FILE", tmp_path / "logs" / "ears_log.jsonl")
     config.ensure_dirs()
     yield tmp_path
@@ -142,9 +145,114 @@ def test_lesson_written_and_read(home):
     assert recs[-1]["ts"].startswith("20")
 
 
-def test_unknown_kind_becomes_other(home):
+def test_unknown_kind_is_kept_normalized(home):
+    """КРУГ 40 (№445): сорта ОТКРЫТЫ. Прежде закрытый KINDS из 8 имён
+    сваливал ~30 живых сортов в безликое «прочее» — метрика эволюции
+    была слепа. Теперь незнакомый сорт живёт под своим именем, а
+    « Страж-Отказ » и «страж-отказ» — один сорт (нормализация)."""
     journal.log_lesson("пришельцы", "нечто")
-    assert journal.recent()[-1]["kind"] == "прочее"
+    assert journal.recent()[-1]["kind"] == "пришельцы"
+    journal.log_lesson("  Страж-Отказ  ", "путь")
+    assert journal.recent()[-1]["kind"] == "страж-отказ"
+    journal.log_lesson("", "пустой сорт")
+    assert journal.recent()[-1]["kind"] == "прочее"   # пусто — честное «прочее»
+
+
+def test_real_house_kinds_survive(home):
+    """№445: живые сорта дома (агент/ремонт/руки/моторика/мастерская)
+    больше не стираются в «прочее» — digest различает болезни."""
+    for kind in ("сенсор-упал", "быстрая-упала", "кодер-брак",
+                 "руки-не-видят", "мастерская-завис", "мозг-попугай"):
+        assert journal.log_lesson(kind, "живой сорт") is True
+    d = journal.digest(days=7)
+    for kind in ("сенсор-упал", "быстрая-упала", "кодер-брак",
+                 "руки-не-видят", "мастерская-завис", "мозг-попугай"):
+        assert d.get(kind) == 1, "сорт съело «прочее»: " + kind
+    assert d.get("прочее") is None
+
+
+def test_repeat_cooldown_brakes_twins(home, monkeypatch):
+    """КРУГ 40 (№455): близнец в течение часа не пишется — упавший
+    сенсор не раздувает журнал тысячами одинаковых строк."""
+    monkeypatch.setattr(journal, "_last_seen", {})   # чистый тормоз
+    assert journal.log_lesson("сенсор-упал", "глаза: беда") is True
+    assert journal.log_lesson("сенсор-упал", "глаза: беда") is False  # близнец
+    assert journal.log_lesson("сенсор-упал", "глаза: другая беда") is True
+    assert len(journal.recent()) == 2
+
+
+def test_recent_bounds_are_honest(home):
+    """КРУГ 40 (№456): recent(0) прежде отдавал ВЕСЬ журнал ([-0:] —
+    ловушка среза). Теперь: 0 — пусто, None — норма, мусор — норма."""
+    journal.log_lesson("страж-отказ", "а")
+    journal.log_lesson("страж-отказ", "б")
+    assert journal.recent(0) == []
+    assert journal.recent(-5) == []
+    assert len(journal.recent(None)) == 2
+    assert len(journal.recent(1)) == 1
+
+
+def test_digest_days_validated_and_iso_parsed(home):
+    """КРУГ 40 (№469/470): days<=0 не молчит загадочно (клампится к 1);
+    штампы с микросекундами и часовым поясом раньше выпадали из окна —
+    теперь даты парсятся честно."""
+    import datetime as dt
+    journal.log_lesson("страж-отказ", "в окне")
+    # запись с микросекундами и смещением — прежний лексикографический
+    # подсчёт её терял
+    rec = {"ts": dt.datetime.now(dt.timezone.utc).isoformat(),
+           "kind": "ошибка-глаз", "text": "живая микросекунда"}
+    from core import loghygiene
+    loghygiene.append_line(journal.journal_path(),
+                           json.dumps(rec, ensure_ascii=False) + "\n")
+    d = journal.digest(days=0)      # 0 — не «горизонт сейчас», а 1 день
+    assert d.get("страж-отказ") == 1
+    assert d.get("ошибка-глаз") == 1
+    assert journal.digest(days=-7).get("ошибка-глаз") == 1
+
+
+def test_writer_goes_through_rotation_door(home, monkeypatch):
+    """КРУГ 40 (№454, Ф96): журнал — копилка, пишет через ЕДИНУЮ дверь
+    loghygiene.append_line: дороже порога — закрывается в архив, как у
+    brain/ears/monitor/repair/hands. Прежде — единственный писатель
+    дома мимо двери, рост без потолка."""
+    monkeypatch.setattr(config, "LOG_ROTATE_BYTES", 200)
+    for i in range(12):
+        journal.log_lesson("прочее", "строка номер %d для ротации" % i)
+    p = journal.journal_path()
+    assert p.name == "events.jsonl"
+    from core import loghygiene
+    arcs = loghygiene.recent_paths(p)
+    assert any(".1." in a.name for a in arcs), "ротация не случилась — журнал мимо двери Ф96"
+    # и «сегодня» читается через Ф98: recent видит свежие записи
+    assert journal.recent(3), "читатель ослеп после ротации"
+
+
+def test_events_migrated_from_data_evolution(home, monkeypatch):
+    r"""КРУГ 40 (№479): старый data\evolution\journal.jsonl (мозго-стираемый)
+    переезжает под замок journal\events.jsonl при первом касании —
+    история ошибок не теряется."""
+    legacy = config.EVOLUTION_DIR / "journal.jsonl"
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    legacy.write_text(json.dumps(
+        {"ts": "2026-11-01T10:00:00", "kind": "страж-отказ",
+         "text": "история переживает переезд"}, ensure_ascii=False) + "\n",
+        encoding="utf-8")
+    monkeypatch.setattr(journal, "_migrated", False)   # переезд — в этом доме
+    assert journal.log_lesson("прочее", "первая запись на новом месте") is True
+    new = journal.journal_path()
+    assert new.is_file() and not legacy.exists()
+    texts = [r["text"] for r in journal.recent(50)]
+    assert any("переезд" in t for t in texts), "старая история потерялась"
+    assert any("новом месте" in t for t in texts)
+
+
+def test_guard_denies_writing_events_journal(home):
+    """КРУГ 40 (№479): journal/ — неприкосновенен (круг 37): мозг не
+    может затереть историю собственных ошибок write_file'ом."""
+    from safety import guard
+    v = guard.check_path(journal.journal_path(), mode="write")
+    assert not v.allowed() and v.rule == "path.immutable"
 
 
 def test_digest_counts_by_kind(home):
@@ -153,6 +261,26 @@ def test_digest_counts_by_kind(home):
     journal.log_lesson("мозг-недоступен", "спит")
     d = journal.digest(days=7)
     assert d.get("страж-отказ") == 2 and d.get("мозг-недоступен") == 1
+
+
+def test_repeated_groups_feed_the_bridge(home, monkeypatch):
+    """КРУГ 40 (№446): repeated() — топливо моста «событие → правило»:
+    три близнеца за окно = системная беда, не шум."""
+    import datetime as dt
+    monkeypatch.setattr(journal, "_last_seen", {})
+    # тормоз не пускает близнецов подряд — пишем «вручную» три штампа
+    # в один час (сбой реальный: рестарты процесса сбрасывают тормоз)
+    from core import loghygiene
+    for i in range(3):
+        loghygiene.append_line(
+            journal.journal_path(),
+            json.dumps({"ts": dt.datetime.now().isoformat(timespec="seconds"),
+                        "kind": "сенсор-упал", "text": "глаза: одна и та же беда"},
+                       ensure_ascii=False) + "\n")
+    groups = journal.repeated(window_hours=24, min_count=3)
+    assert any(g["kind"] == "сенсор-упал" and g["count"] == 3
+               for g in groups)
+    assert journal.repeated(window_hours=24, min_count=4) == []
 
 
 def test_agent_brain_failure_is_a_lesson(home):

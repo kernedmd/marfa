@@ -282,5 +282,7 @@ def test_manifest_promise_updated():
     """Мозг больше не обещает «руки не печатают кириллицу» — теперь
     обещает правду: кириллица через буфер и ctrl+v."""
     from core import identity
-    assert "через буфер" in identity.manifest()
-    assert "руки не печатают кириллицу" not in identity.manifest()
+    # КРУГ 40 (№459): якорь — на стройном манифесте (мёртвый manifest()
+    # удалён; мозг читает slim)
+    assert "через буфер" in identity.manifest_slim()
+    assert "руки не печатают кириллицу" not in identity.manifest_slim()

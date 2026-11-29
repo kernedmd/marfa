@@ -21,7 +21,7 @@ import core.config as config
 from core.agent import Agent, IDENTITY, _house_state
 from core.brain import BrainClient, BrainError
 from core.identity import (TOOLS, capabilities_report, ears_alive,
-                           ears_diagnosis, manifest, tool_names)
+                           ears_diagnosis, tool_names)
 from core.memory import Memory
 
 
@@ -136,12 +136,16 @@ def test_report_tells_hands_truth(tmp_path, monkeypatch):
 
 
 def test_tools_are_single_source_of_truth():
-    """Имена инструментов и их описания едут из одного списка TOOLS."""
+    """Имена инструментов и их описания едут из одного списка TOOLS.
+    КРУГ 40 (№459): мёртвый третий каталог manifest() удалён — полное
+    зеркало одно, «изучи себя» (capabilities_report); оракул якоря —
+    оно."""
     assert tool_names() == ", ".join(name for name, _ in TOOLS)
     assert len(TOOLS) >= 6                # v2: + ui_action (руки)
     for name, what in TOOLS:
-        assert name in manifest() and what in capabilities_report(
-            memory=None, eyes_ok=False, ears_ok=False)
+        assert name in capabilities_report(
+            memory=None, eyes_ok=False, ears_ok=False), \
+            "в зеркале нет инструмента: " + name
 
 
 def test_ui_action_tool_exists():

@@ -377,7 +377,8 @@ def test_identity_knows_coder(home):
     assert "apply_patch" in identity.tool_names()
     assert "почини <файл>: <что сделать>" in identity.FAST_COMMANDS
     assert "внедри патч" in " ".join(identity.FAST_COMMANDS)
-    m = identity.manifest()
+    # КРУГ 40 (№459): якорь — на стройном манифесте (мозг видит slim)
+    m = identity.manifest_slim()
     assert "code_patch" in m and "песочницу" in m
     assert "apply_patch" in m and "разреши внедрять себя" in m
     rep = identity.capabilities_report(memory=None, eyes_ok=True, ears_ok=True)

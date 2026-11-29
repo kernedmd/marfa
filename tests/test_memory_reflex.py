@@ -112,7 +112,8 @@ def test_remember_word_boundary(agent, srv):
 # ---------- манифест знает новую команду ----------
 
 def test_manifest_mentions_memory_command():
-    m = identity.manifest()
+    # КРУГ 40 (№459): якорь — на стройном манифесте (мозг видит slim)
+    m = identity.manifest_slim()
     assert "запиши в память" in m
     assert "memory_add" in m          # мозгу прямо сказано: его НЕТ
     assert "запиши в память" in identity.capabilities_report(

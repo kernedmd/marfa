@@ -601,7 +601,7 @@ def test_f165_more_detailed_law_in_prompt(home):
     assert "Подробнее" in agent.TONE_LAW
     assert "вернуться к предыдущему сообщению" in agent.TONE_LAW
     # статичный префикс несёт закон (Ф77: KV-кэш)
-    assert "Подробнее" in Agent._static_core(_agent())
+    assert "Подробнее" in Agent._static_core()   # круг 40: ядро — статический метод
 
 
 # ================================================================

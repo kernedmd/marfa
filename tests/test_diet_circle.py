@@ -24,7 +24,7 @@ from core import config
 from core.agent import Agent, _action_is_empty
 from core.brain import BrainClient
 from core.dialog import DialogStore
-from core.identity import manifest, manifest_slim
+from core.identity import capabilities_report, manifest_slim
 from core.memory import Memory
 from safety import guard
 from tests.fake_llama_server import start_fake_brain
@@ -63,12 +63,17 @@ def agent(srv):
 # ---------- Ф76 «ДИАЕТА МАНИФЕСТА» ----------
 
 def test_slim_manifest_half_the_weight():
-    """Главный жалобщик промпта — манифест 3197 ток. Стройная версия
-    легче полного каталога НЕ МЕНЕЕ чем вдвое: диета, а не стрижка."""
+    """Главный жалобщик промпта — полный каталог. Стройная версия легче
+    полного зеркала «изучи себя» НЕ МЕНЕЕ чем вдвое: диета, а не стрижка.
+    КРУГ 40 (№459/476): мёртвый manifest() удалён; оракул полноты —
+    живое зеркало capabilities_report; цифры диеты — честные (замер
+    круга 40: slim ~2900 ток, зеркало ~6800 — экономия есть, но не
+    легендарные «1588 против 3200» книг круга 13)."""
     slim_tok = config.token_estimate(manifest_slim())
-    full_tok = config.token_estimate(manifest())
+    full_tok = config.token_estimate(
+        capabilities_report(memory=None, eyes_ok=False, ears_ok=False))
     assert slim_tok * 2 <= full_tok, (
-        "стройный манифест %d ток не легче половины полного %d"
+        "стройный манифест %d ток не легче половины полного зеркала %d"
         % (slim_tok, full_tok))
 
 
@@ -90,8 +95,9 @@ def test_slim_manifest_keeps_contracts():
 
 def test_full_manifest_stays_for_mirror():
     """Полный каталог не выброшен — зеркало «изучи себя» показывает
-    его целиком, с пояснениями команд."""
-    full = manifest()
+    его целиком, с пояснениями команд (КРУГ 40: оракул — живое
+    capabilities_report, мёртвый manifest() удалён)."""
+    full = capabilities_report(memory=None, eyes_ok=False, ears_ok=False)
     assert "память v2, 23.11" in full          # аннотации на месте
     assert config.token_estimate(full) > config.token_estimate(manifest_slim())
 
@@ -177,12 +183,13 @@ def test_rag_memory_capped(agent):
 
 
 def test_rag_total_tail_cheap(agent):
-    """Три жирных воспоминания + состояние — хвост дешевле истории
-    (1000): хвост не может стать второй историей."""
+    """Три жирных воспоминания + состояние — хвост под потолком закона
+    (КРУГ 40: TURN_CONTEXT_MAX_CHARS/2 токенов оценки; прежде 1000 —
+    до заповедей в хвосте; хвост не может стать второй историей)."""
     for i in range(3):
         agent.memory.remember("жирное %d: %s" % (i, "деталь " * 600))
     tail = agent._turn_context("жирное")
-    assert config.token_estimate(tail) <= 1000
+    assert config.token_estimate(tail) <= config.TURN_CONTEXT_MAX_CHARS // 2
 
 
 # ---------- Ф79 «СВЕЖЕЕ УТРО» ----------

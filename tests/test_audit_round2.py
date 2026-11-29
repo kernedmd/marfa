@@ -611,10 +611,14 @@ def test_h8_agent_prompt_under_law(agent_srv):
     assert "ЗАКОН СКОРОСТИ" in extra           # ядро живо
     tail = agent._turn_context("о доме")
     # Ф78: хвост хода — состояние + НЕ БОЛЕЕ трёх воспоминаний в потолке,
-    # жирная запись режется по границе слов с многоточием
+    # жирная запись режется по границе слов с многоточием.
+    # КРУГ 40 (№447/464): в хвосте теперь ЕЩЁ и девять заповедей (ядро из
+    # кода, ~675 ток оценки) — потолок хвоста вырос законом
+    # (TURN_CONTEXT_MAX_CHARS), счёт воспоминаний ведём в блоке ПАМЯТЬ
     assert "ПАМЯТЬ" in tail
-    assert tail.count("\n- ") + tail.count("\n– ") <= 3
-    assert config.token_estimate(tail) <= 1000  # хвост не дороже истории
+    rag_block = tail.split("ПАМЯТЬ", 1)[1].split("ПРАВИЛА УРОКОВ", 1)[0]
+    assert rag_block.count("\n- ") <= 3   # не более трёх воспоминаний
+    assert config.token_estimate(tail) <= config.TURN_CONTEXT_MAX_CHARS // 2
     srv.reply_content = '{"answer": "ок"}'
     agent.handle("расскажи о доме")
     sys_msg = next(m for m in srv.calls[-1]["messages"] if m["role"] == "system")

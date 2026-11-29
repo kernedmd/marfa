@@ -453,7 +453,9 @@ def test_f75_manifest_tells_brain_about_freedom():
     """Мозг знает про apply_patch и резолюцию — из одного списка TOOLS."""
     names = [name for name, _ in identity.TOOLS]
     assert "apply_patch" in names
-    assert "apply_patch" in identity.manifest()
-    assert "разреши внедрять себя" in identity.manifest()
+    # КРУГ 40 (№459): мёртвый manifest() удалён — якорь смотрит на то,
+    # что видит МОЗГ: стройный манифест (полное зеркало — «изучи себя»)
+    assert "apply_patch" in identity.manifest_slim()
+    assert "разреши внедрять себя" in identity.manifest_slim()
     for cmd in ("внедри патч", "разреши внедрять себя"):
-        assert cmd in identity.manifest()
+        assert cmd in identity.manifest_slim()

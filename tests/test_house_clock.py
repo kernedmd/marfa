@@ -82,8 +82,11 @@ def test_brain_prompt_carries_clock(agent, srv):
 
 
 def test_manifest_law_of_facts():
-    m = identity.manifest()
+    # КРУГ 40 (№459): якорь — на стройном манифесте. Прежняя третья
+    # строка («нет разрешения» поимённо) держалась ТОЛЬКО на мёртвом
+    # manifest() — мозг её не видел с круга 13; живой запрет диеты:
+    # «причин не выдумывай»
+    m = identity.manifest_slim()
     assert "ЗАКОН ФАКТОВ" in m
     assert "не выдумывай год" in m
-    # выдуманное «нет разрешения» запрещено поимённо
-    assert "нет разрешения" in m
+    assert "причин не выдумывай" in m
