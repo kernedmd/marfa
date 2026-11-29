@@ -765,6 +765,20 @@ def _seen_texts(d: dict, limit: int = 6) -> str:
     return "глаза не прочитали на экране ни одной надписи"
 
 
+def _virtual_offset(d: dict) -> tuple:
+    """Сдвиг основного монитора в виртуальном столе (КРУГ 38, аудит
+    373): глаза кладут его в дескриптор (_screen_offset). Страж меряет
+    клик по размеру МОНИТОРА (real), pyautogui живёт в координатах
+    СТОЛА — сдвиг добавляется к исполнению, не к проверке."""
+    off = d.get("_screen_offset") if isinstance(d, dict) else None
+    if isinstance(off, (list, tuple)) and len(off) == 2:
+        try:
+            return int(off[0]), int(off[1])
+        except (TypeError, ValueError):
+            pass
+    return (0, 0)
+
+
 def _do_click(task: str, target: str, motor: bool) -> list:
     """Клик по элементу с надписью из задания (ТЗ 5.1).
 
@@ -800,11 +814,13 @@ def _do_click(task: str, target: str, motor: bool) -> list:
                  "Скажи «посмотри» — опишу экран; может, надпись "
                  "звучит иначе" % (target, _seen_texts(d)))]
     x, y = click_point(el, real, sent)
+    off = _virtual_offset(d)
+    vx, vy = x + off[0], y + off[1]       # стол: монитор + сдвиг (аудит 373)
     v = guard_action("click", (x, y), real)
     guard.decide(v, {"tool": "ui_action", "task": task, "verb": "click"})
     label = str(el.get("text") or el.get("type") or "?").strip()
     _log_act({"task": task, "verb": "click", "element": label,
-              "bbox": el.get("bbox"), "point": [x, y],
+              "bbox": el.get("bbox"), "point": [vx, vy],
               "confidence": _conf(el),
               "verdict": v.to_dict(), "mode": "motor" if motor else "dry"})
     if not v.allowed():
@@ -814,10 +830,10 @@ def _do_click(task: str, target: str, motor: bool) -> list:
         return [("СУХОЙ РЕЖИМ: кликнула бы в (%d, %d) — центр бокса "
                  "«%s» %s (уверенность глаз %.2f). Включить моторику — "
                  "кнопка 91"
-                 % (x, y, label, el.get("bbox"), _conf(el)))]
+                 % (vx, vy, label, el.get("bbox"), _conf(el)))]
     # моторика: замкнутый цикл — до/после, пиксельная сверка (§10.4)
     before, _, _ = _screenshot()
-    res = _execute("click", (x, y))
+    res = _execute("click", (vx, vy))
     lines = [res + " — по центру бокса «%s» (уверенность %.2f)"
              % (label, _conf(el))]
     time.sleep(0.6)                      # экрану нужно мгновение открыться
@@ -1020,19 +1036,21 @@ def exam() -> str:
     bbox = el.get("bbox")
     cx, cy = frame_center(el)
     x, y = scale_point(cx, cy, real, sent)
+    off = _virtual_offset(d)
+    vx, vy = x + off[0], y + off[1]       # стол: монитор + сдвиг (аудит 373)
     lines.append("глаза: «%s» bbox %s (уверенность %s); центр кадра "
                  "(%d, %d) → экран (%d, %d) при масштабе %.2f×%.2f"
                  % (el.get("text"), bbox, el.get("confidence", "?"),
-                    cx, cy, x, y,
+                    cx, cy, vx, vy,
                     real[0] / float(sent[0] or 1),
                     real[1] / float(sent[1] or 1)))
     if not motor:
-        _log_act({"exam": True, "eyes_bbox": bbox, "point": [x, y],
+        _log_act({"exam": True, "eyes_bbox": bbox, "point": [vx, vy],
                   "mode": "dry"})
         return "\n".join(lines + [
             "СУХОЙ РЕЖИМ: кликнула бы в (%d, %d). Включи моторику "
             "(кнопка 91) и повтори «руки, экзамен» — тогда кликну "
-            "по-настоящему и сверю пиксели" % (x, y)])
+            "по-настоящему и сверю пиксели" % (vx, vy)])
     try:
         v = guard_action("click", (x, y), real)
         guard.decide(v, {"tool": "ui_action", "task": "экзамен Р-0",
@@ -1042,7 +1060,7 @@ def exam() -> str:
                       "mode": "motor"})
             return "\n".join(lines + ["СТРАЖ ОТКАЗАЛ: %s" % v.reason])
         before, _, _ = _screenshot()
-        lines.append(_execute("click", (x, y)))
+        lines.append(_execute("click", (vx, vy)))
         time.sleep(0.8)                  # меню Пуска успевает открыться
         after, _, _ = _screenshot()
         frac = _pixel_diff(before, after)

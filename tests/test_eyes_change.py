@@ -90,7 +90,7 @@ def test_glance_remembers_frame(monkeypatch):
     """«посмотри» = новый эталон: кадр и время запоминаются."""
     monkeypatch.setattr(eyes, "_last_frame", {})
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_ask",
                         lambda b64, prompt, schema, max_tokens=400,
                         timeout=None: ("экран с окном", None))
@@ -109,7 +109,7 @@ def test_find_also_remembers_frame(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
     content = ('{"elements": [{"type": "button", "text": "Пуск", '
                '"bbox": [10, 10, 20, 20], "confidence": 0.9}]}')
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_screenshot_b64",
                         lambda width=eyes.WORK_WIDTH:
                         ("FIND-B64", (1920, 1080), (1280, 720)))

@@ -70,6 +70,8 @@ def seeing(monkeypatch, tmp_path):
     monkeypatch.setattr(config, "SCREENSHOTS_DIR", tmp_path / "data" / "screenshots")
     b64 = _png_b64()
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
+    # КРУГ 38 (аудит 377): снапшот проверяет сенсор ДО работы — патчим кэш
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_screenshot_b64",
                         lambda width=eyes.WORK_WIDTH:
                         (b64, (1920, 1080), (1280, 720)))
@@ -150,8 +152,9 @@ def test_snapshot_no_vision_module_honest(monkeypatch):
 
 def test_snapshot_eyes_error_honest(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "describe_with_sizes",
-                        lambda width=eyes.WORK_WIDTH:
+                        lambda width=eyes.WORK_WIDTH, frame_out=None:
                         (_ for _ in ()).throw(RuntimeError("сервер молчит")))
     assert "не смогла запомнить" in eyes.save_snapshot(memory=None)
 

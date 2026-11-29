@@ -111,7 +111,7 @@ def test_eyes_stages_go_on_air(monkeypatch):
     seen = []
     progress.begin("web")
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
 
     def fake_shot(width=eyes.WORK_WIDTH):
         seen.append(progress.snapshot()["stage"])

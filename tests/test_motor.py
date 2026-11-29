@@ -584,7 +584,10 @@ def test_exam_no_pusk_names_what_eyes_read(home, monkeypatch):
     _armed_eyes(monkeypatch, descriptor={"elements": [
         {"type": "input", "text": "Поиск", "bbox": [100, 690, 400, 715],
          "confidence": 0.9},
-        {"type": "text", "text": "C:\\Marfa>", "bbox": [64, 32, 412, 58],
+        # КРУГ 38: прежний бокс [64,32,412,58] — шаблонная геометрия
+        # урока v1, теперь бракуется попугай-детектором глаз; честный
+        # бокс той же формы
+        {"type": "text", "text": "C:\\Marfa>", "bbox": [64, 90, 412, 116],
          "confidence": 0.8},
     ]})
     out = motor.exam()

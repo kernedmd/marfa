@@ -52,7 +52,7 @@ def _see_texts(monkeypatch, content):
     monkeypatch.setattr(eyes, "_screenshot_b64",
                         lambda width=eyes.WORK_WIDTH:
                         ("b64", (1920, 1080), (1280, 720)))
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_post_chat",
                         lambda body, timeout=None: {"choices": [{"message":
                                                    {"content": content}}]})
@@ -63,7 +63,10 @@ def _see_texts(monkeypatch, content):
 def test_read_texts_parses_lines(home, monkeypatch):
     _see_texts(monkeypatch, "Файл\nПравка\nВид\n• Пуск\nФайл")
     lines, note = eyes.read_texts_list()
-    assert note == "" and lines == ["Файл", "Правка", "Вид", "Пуск"]
+    # КРУГ 38 (аудит 391): дедупликация честная — «Файл» ×2 показан
+    # одним, но заметка НАЗЫВАЕТ повтор (прежде молчала)
+    assert lines == ["Файл", "Правка", "Вид", "Пуск"]
+    assert "одинаковые" in note and "Файл" in note
     text = eyes.read_texts_text()
     assert "Читаю на ЭКРАНЕ (4 надписей):" in text
     assert "1. Файл" in text and "4. Пуск" in text
@@ -72,10 +75,10 @@ def test_read_texts_parses_lines(home, monkeypatch):
 
 def test_read_texts_dead_eyes_honest(home, monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: False)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: False)
     lines, note = eyes.read_texts_list()
     assert lines == [] and "не отвечают" in note
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_VISION_ERROR", "нет модуля зрения")
     lines, note = eyes.read_texts_list()
     assert lines == [] and "не готовы" in note

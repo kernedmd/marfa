@@ -215,7 +215,11 @@ def test_promptweight_shows_lessons_layer(home):
     out = promptweight.render()
     assert "журнал уроков" in out
     assert "ядреные правила" not in out          # без опечаток
-    assert "в каждом ходе" in out
+    # КРУГ 38 (аудит 370): подпись слоя — правда о месте жизни:
+    # уроки едут в КАЖДОМ ходе, но в ПОДВИЖНОМ ХВОСТЕ (К10 круга 33 —
+    # статика не рвёт KV-префикс), не в статичном префиксе
+    assert "ХВОСТЕ хода" in out
+    assert "в статичном префиксе, в каждом ходе" not in out
 
 
 def test_promptweight_empty_journal_honest(home):

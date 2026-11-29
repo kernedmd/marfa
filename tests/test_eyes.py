@@ -38,7 +38,10 @@ DESCRIPTOR = {
     "description": "Открыт браузер с чатом и проводник с моделями",
     "active_window": "Командная строка",
     "elements": [
-        {"type": "text", "text": "C:\\Marfa>", "bbox": [64, 32, 412, 58],
+        # КРУГ 38: бокс [64,32,412,58] из фикстуры — шаблонная геометрия
+        # урока v1, теперь бракуется попугай-детектором; честный бокс —
+        # той же формы, другими цифрами
+        {"type": "text", "text": "C:\\Marfa>", "bbox": [64, 90, 412, 116],
          "confidence": 0.9},
         {"type": "button", "text": "Пуск", "bbox": [0, 698, 32, 720],
          "confidence": 0.9},
@@ -52,7 +55,8 @@ def _fake_sees(monkeypatch, content):
     monkeypatch.setattr(eyes, "_screenshot_b64",
                         lambda width=eyes.WORK_WIDTH:
                         ("b64", (1920, 1080), (1280, 720)))
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    # КРУГ 38 (аудит 382): чатовые пути читают КЭШ здоровья — патчим его
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_post_chat",
                         lambda body, timeout=None: {"choices": [{"message":
                                                    {"content": content}}]})
@@ -284,14 +288,14 @@ def test_describe_text_empty_answer_honest(monkeypatch):
 
 def test_describe_text_eyes_down(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: False)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: False)
     text = eyes.describe_text()
     assert "8083" in text and "не отвечают" in text
 
 
 def test_describe_text_server_error(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
 
     def boom(body, timeout=None):
         raise RuntimeError("timeout")
@@ -319,7 +323,7 @@ def test_describe_minimal_descriptor_ok(monkeypatch):
 
 def _fake_camera(monkeypatch, content):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_camera_b64", lambda width=960: "b64cam")
     monkeypatch.setattr(eyes, "_post_chat",
                         lambda body, timeout=None: {"choices": [{"message":
@@ -343,7 +347,7 @@ def test_camera_honest_when_empty(monkeypatch):
 
 def test_camera_no_opencv_honest(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
 
     def no_cv2(width=960):
         raise RuntimeError("нет модуля камеры: No module named 'cv2'. "
@@ -435,7 +439,10 @@ def test_camera_selftest_all_alive(monkeypatch):
 
 def test_camera_selftest_no_module_honest(monkeypatch):
     """Модуля нет, аптечка не справилась (сеть/права) — честный отказ:
-    что пробовала, почему не вышло и команда для рук Создателя."""
+    что пробовала, почему не вышло и команда для рук Создателя.
+    КРУГ 38 (аудит 395): сенсор жив (первая ступень) — установка
+    пробуется, а не срезается проверкой сервера."""
+    monkeypatch.setattr(eyes, "health", lambda: True)
     monkeypatch.setattr(eyes, "_cv2_import", lambda: None)
     monkeypatch.setattr(eyes.selfcare, "ensure_module",
                         lambda name, timeout=900.0: {
@@ -464,7 +471,7 @@ def test_camera_selftest_installs_module_itself(monkeypatch):
 
     monkeypatch.setattr(eyes.selfcare, "ensure_module", fake_install)
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: False)   # сенсор дальше по ступеням
+    monkeypatch.setattr(eyes, "health", lambda: True)   # КРУГ 38: сенсор жив — установка в дело
     text = eyes.camera_selftest()
     assert "НЕ БЫЛ" in text and "аптечка" in text
     assert "4.10.0" in text and "23" in text      # версия и секунды — в чат

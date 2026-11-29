@@ -35,7 +35,7 @@ def _see(monkeypatch, content, real=(1920, 1080), small=(1280, 720)):
     (зона по умолчанию — рамка 1280×720, чтобы тесты целого кадра
     не зависели от лестницы)."""
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: True)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: True)
     monkeypatch.setattr(eyes, "_screenshot_b64",
                         lambda width=eyes.WORK_WIDTH:
                         ("b64-whole", real, small))
@@ -184,7 +184,7 @@ def test_find_deadline_stops_ladder(monkeypatch):
 
 def test_find_eyes_down_honest(monkeypatch):
     monkeypatch.setattr(eyes, "_VISION_ERROR", None)
-    monkeypatch.setattr(eyes, "health", lambda: False)
+    monkeypatch.setattr(eyes, "health_cached", lambda period=30.0: False)
     assert "не отвечают" in eyes.find_on_screen("Пуск")
 
 

@@ -67,6 +67,7 @@ from typing import Optional, Tuple
 import requests
 
 from core import config, progress, selfcare
+from safety import guard
 
 try:
     import mss
@@ -78,14 +79,17 @@ except ImportError as e:
     _VISION_ERROR = "нет модуля зрения: %s (venv\\Scripts\\pip install mss pillow)" % e
 
 EYES = "http://127.0.0.1:%d" % config.PORT_EYES
-EYES_TIMEOUT = 240          # холодный старт CUDA ~50 с — не подрезаем
-WORK_WIDTH = 1280           # рабочая точка Г-1: ~8.8 с на GTX 1060
-CAMERA_WIDTH = 960          # камера: меньше токенов, лицу не нужен 1280
+# КРУГ 38 (аудит 401): константы глаз живут в КОНФИГЕ — единый
+# источник (пороги поиска и клика теперь рядом, Ф184 закрыт). Здесь —
+# совместимые имена модуля: швы и тесты читают eyes.WORK_WIDTH и родню.
+EYES_TIMEOUT = config.EYES_TIMEOUT_SEC
+WORK_WIDTH = config.EYES_WORK_WIDTH
+CAMERA_WIDTH = config.EYES_CAMERA_WIDTH
 
 # Бюджеты генерации (уроки 132.6 с и 148.2 с): естественный текст
 # кончается EOS задолго до лимита, но потолок держит руку на рубильнике.
-SCREEN_MAX_TOKENS = 400     # чат: 3-6 предложений, не JSON-марафон
-ELEMENTS_MAX_TOKENS = 500   # структурный дескриптор для рук
+SCREEN_MAX_TOKENS = config.EYES_SCREEN_MAX_TOKENS
+ELEMENTS_MAX_TOKENS = config.EYES_ELEMENTS_MAX_TOKENS
 
 # ЧАТ: живое описание словами. Урок v3: JSON в чате — не сила 3B-модели,
 # а описание картинки — её сладкая точка. Примеров значений НЕТ (урок
@@ -113,7 +117,7 @@ READ_PROMPT = (
     "Нечитаемое пропусти. Не выдумывай того, чего не видишь: пусто "
     "на экране — пустой ответ."
 )
-READ_MAX_TOKENS = 600
+READ_MAX_TOKENS = config.EYES_READ_MAX_TOKENS
 
 # СТРУКТУРНЫЙ ДЕСКРИПТОР: для РУК (экзамен Р-0 ищет Пуск по тексту
 # элемента и bbox). Поля описаны словами, примера значений нет.
@@ -246,14 +250,28 @@ def _screenshot_b64(width: int = WORK_WIDTH):
     """Снимок основного монитора -> PNG base64, ужатый до width (LANCZOS).
 
     mss снимает в физических пикселях монитора; глаза не трогают мышь,
-    поэтому DPI-режим процесса здесь не нужен (в отличие от vision_smoke)."""
+    поэтому DPI-режим процесса здесь не нужен (в отличие от vision_smoke).
+
+    КРУГ 38 (аудит 373): снимается monitors[1] — ОСНОВНОЙ монитор; окно
+    на втором мониторе глаза не видят (честная граница сенсора, не баг
+    молчания). Сдвиг монитора в виртуальном столе (left/top) запоминается
+    в _screen_offset: клик руками живёт в координатах СТОЛА, а не
+    монитора — на основном мониторе Windows сдвиг (0,0), поведение
+    прежнее; основной монитор не в начале стола — клик не уезжает.
+    """
+    global _screen_offset
     with _MSS() as sct:
-        raw = sct.grab(sct.monitors[1])
+        mon = sct.monitors[1]
+        raw = sct.grab(mon)
+        _screen_offset = (int(mon.get("left") or 0), int(mon.get("top") or 0))
         img = Image.frombytes("RGB", raw.size, raw.rgb)
     small = _shrink(img, width)
     buf = io.BytesIO()
     small.save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode(), img.size, small.size
+
+
+_screen_offset = (0, 0)   # сдвиг основного монитора в виртуальном столе
 
 
 def _post_chat(body: dict, timeout: Optional[float] = None) -> dict:
@@ -288,12 +306,16 @@ def _ask(b64: str, prompt: str, schema: Optional[dict],
         attempts.append("schema")
         attempts.append("json_object")
     attempts.append(None)
-    deadline = time.monotonic() + (EYES_TIMEOUT if timeout is None else timeout)
+    # КРУГ 38 (аудит 387): в сообщении о таймауте — ФАКТИЧЕСКИЙ бюджет
+    # вопроса, а не константа: лестница поиска зовёт с остатком, и
+    # прежде отчёт врал «240 с» при реальных 37.
+    total = EYES_TIMEOUT if timeout is None else timeout
+    deadline = time.monotonic() + total
     errors: list[str] = []
     for grammar in attempts:
         left = deadline - time.monotonic()
         if left <= 0:
-            errors.append("общее время вопроса вышло (%.0f с)" % EYES_TIMEOUT)
+            errors.append("общее время вопроса вышло (%.0f с)" % total)
             break
         body = {
             "model": "vlm",
@@ -318,10 +340,25 @@ def _ask(b64: str, prompt: str, schema: Optional[dict],
             body["response_format"] = {"type": "json_object"}
         try:
             data = _post_chat(body, timeout=left)
+            # КРУГ 38 (аудит 386): finish_reason="length" — ответ ОБРЕЗАН
+            # лимитом токенов. Обрезанный JSON не парсится, а отказ
+            # выглядел «JSON не закрылся» — другая болезнь, другое
+            # лечение. Один ретрай с удвоенным бюджетом генерации —
+            # в рамках ОБЩЕГО дедлайна вопроса (у мозга такой ретрай
+            # был всегда, у глаз не было).
+            choice = (data.get("choices") or [{}])[0]
+            if (str(choice.get("finish_reason") or "") == "length"
+                    and body["max_tokens"] < _ASK_RETRY_MAX_TOKENS):
+                body = dict(body, max_tokens=min(body["max_tokens"] * 2,
+                                                 _ASK_RETRY_MAX_TOKENS))
+                data = _post_chat(body, timeout=max(0.0, deadline - time.monotonic()))
             return data["choices"][0]["message"]["content"], grammar
         except Exception as e:
             errors.append("%s: %s" % (grammar or "без грамматики", e))
     raise RuntimeError("глаза не ответили: %s" % "; ".join(errors))
+
+
+_ASK_RETRY_MAX_TOKENS = 1200   # потолок ретрая по finish_reason=length
 
 
 def parse_json(text: str) -> dict:
@@ -380,7 +417,10 @@ def _clean_prose(text: str) -> str:
             if s.lower().startswith(pre):
                 s = s[len(pre):].strip()
                 break
-    for pre in ("Ответ:", "Ответ:"):
+    # КРУГ 38 (аудит 359): прежний кортеж был дублем двух ОДИНАКОВЫХ
+    # «Ответ:» (побайтово) — вторая итерация ничего не делала. Честная
+    # пара — большой и маленький регистр префикса.
+    for pre in ("Ответ:", "ответ:"):
         if s.startswith(pre):
             s = s[len(pre):].strip()
     if len(s) >= 2 and s[0] == s[-1] and s[0] in "'\"«»":
@@ -392,6 +432,11 @@ def _clean_prose(text: str) -> str:
 # [11,22,33,44] с «пример-надписью». В промптах примеров больше нет; эти
 # значения в ответе значат одно: сенсор видит шаблон, а не экран.
 _PARROT_TEXTS = ("пример-надпись",)
+# КРУГ 38 (аудит 383): комментарий выше обещает браковать и ШАБЛОННЫЕ
+# БОКСЫ уроков — [11,22,33,44] (v3) и [64,32,412,58] (v1). Код прежде
+# проверял только слово: сенсор, списавший ГЕОМЕТРИЮ примера без его
+# надписи, проезжал как «честный элемент». Теперь бракуются оба.
+_PARROT_BOXES = ((11, 22, 33, 44), (64, 32, 412, 58))
 
 
 def _assert_no_parrot(d: dict) -> None:
@@ -407,6 +452,19 @@ def _assert_no_parrot(d: dict) -> None:
                     "глаза вернули шаблон промпта, а не реальный экран — "
                     "ответ забракован; скажи «посмотри» ещё раз и сообщи "
                     "архитектору")
+            # КРУГ 38 (аудит 383): шаблонная ГЕОМЕТРИЯ — тот же попугай
+            box = el.get("bbox")
+            if isinstance(box, (list, tuple)) and len(box) == 4:
+                try:
+                    tb = tuple(int(v) for v in box)
+                except (TypeError, ValueError):
+                    tb = None
+                if tb in _PARROT_BOXES:
+                    raise ValueError(
+                        "глаза вернули шаблонную геометрию примера "
+                        "(%s), а не реальный экран — ответ забракован; "
+                        "скажи «посмотри» ещё раз и сообщи архитектору"
+                        % (tb,))
 
 
 def _validate_elements(d: dict, size) -> dict:
@@ -429,10 +487,17 @@ def _validate_elements(d: dict, size) -> dict:
         return d
     w, h = int(size[0]), int(size[1])
     good = []
+    frame_area = float(w * h)
     for el in els:
         if not isinstance(el, dict):
             continue
         bbox = el.get("bbox")
+        # КРУГ 38 (аудит 380): bbox-СТРОКА итерировалась по СИМВОЛАМ
+        # ("1234" → [1,2,3,4]) и проходила проверку — «валидный»
+        # элемент в левом верхнем углу, руки кликали в угол. Честная
+        # геометрия начинается с типа: список/кортеж или ничего.
+        if not isinstance(bbox, (list, tuple)):
+            continue
         try:
             bbox = [int(v) for v in bbox]
         except (TypeError, ValueError):
@@ -440,32 +505,53 @@ def _validate_elements(d: dict, size) -> dict:
         if not (len(bbox) == 4 and 0 <= bbox[0] < bbox[2] <= w
                 and 0 <= bbox[1] < bbox[3] <= h):
             continue
+        # КРУГ 38 (аудит 385): «кнопка» размером почти во весь кадр —
+        # галлюцинация геометрии, не цель: клик по её центру — клик
+        # в центр экрана. Потолок площади — 90% кадра.
+        if (bbox[2] - bbox[0]) * (bbox[3] - bbox[1]) > 0.9 * frame_area:
+            continue
         el["bbox"] = bbox
         good.append(el)
     raw = len([e for e in els if isinstance(e, dict)])
     d["elements"] = good[:8]
+    # КРУГ 38 (аудит 384): арифметика диагноза сходится. Прежде
+    # dropped считался ДО срезки потолка (raw=10, good=10 → kept=8,
+    # dropped=0 — 8+0≠10); теперь dropped = raw − kept, и сумма
+    # всегда равна raw.
     d["_stats"] = {"raw": raw, "kept": len(d["elements"]),
-                   "dropped": max(0, raw - len(good))}
+                   "dropped": max(0, raw - len(d["elements"]))}
     return d
 
 
-def describe_with_sizes(width: int = WORK_WIDTH) -> tuple:
+def describe_with_sizes(width: int = WORK_WIDTH,
+                        frame_out: Optional[dict] = None) -> tuple:
     """СТРУКТУРНЫЙ дескриптор + размеры: (дескриптор, реальный экран,
     отправленный кадр). Одним взглядом — рукам v2 «единое зрение» нужны
     и элементы, и масштаб для пересчёта центра bbox в пиксели экрана:
     одна правда о координатах, а не два несвязанных взгляда.
-    Поднимает исключения (сервер, парс, шаблон)."""
+    Поднимает исключения (сервер, парс, шаблон).
+
+    КРУГ 38 (аудит 373): дескриптор несёт _screen_offset — сдвиг
+    основного монитора в виртуальном столе: руки добавляют его к
+    клику (pyautogui живёт в координатах стола). frame_out — карман
+    для КАДРА этого же взгляда (снимок и описание из одного кадра,
+    без гонки с параллельным взглядом слежения: аудит 392/393)."""
     if _VISION_ERROR:
         raise RuntimeError("глаза не готовы: " + _VISION_ERROR)
     progress.stage("снимаю экран для рук…")
     b64, real, small = _screenshot_b64(width)
     remember_frame(b64, small)             # №3: взгляд = новый эталон
+    if frame_out is not None:
+        frame_out["b64"] = b64
+        frame_out["small"] = tuple(small)
     progress.stage("глаза читают экран: элементы и координаты…")
     out, _ = _ask(b64, ELEMENTS_PROMPT, SCHEMA,
                   max_tokens=ELEMENTS_MAX_TOKENS)
     d = parse_json(out)
     _assert_no_parrot(d)
-    return _validate_elements(d, small), real, small
+    d = _validate_elements(d, small)
+    d["_screen_offset"] = tuple(_screen_offset)
+    return d, real, small
 
 
 def describe(width: int = WORK_WIDTH) -> dict:
@@ -491,7 +577,10 @@ def describe_text(width: int = WORK_WIDTH) -> str:
     try:
         if _VISION_ERROR:
             return "глаза не готовы: " + _VISION_ERROR
-        if not health():
+        # КРУГ 38 (аудит 382): чатовые пути — на КЭШ здоровья (как
+        # состояние дома и кнопка «глаз»): мёртвый порт больше не
+        # пингуется 5 с на каждую фразу.
+        if not health_cached():
             return ("глаза %d не отвечают — сервер зрения не запущен?"
                     % config.PORT_EYES)
         t0 = time.time()
@@ -549,7 +638,8 @@ def read_texts_list(width: int = WORK_WIDTH) -> tuple:
     try:
         if _VISION_ERROR:
             return [], "глаза не готовы: " + _VISION_ERROR
-        if not health():
+        # КРУГ 38 (аудит 382): кэш здоровья — как у описания экрана.
+        if not health_cached():
             return [], ("глаза %d не отвечают — сервер зрения не запущен?"
                         % config.PORT_EYES)
         progress.stage("снимаю экран…")
@@ -558,18 +648,40 @@ def read_texts_list(width: int = WORK_WIDTH) -> tuple:
         progress.stage("глаза читают надписи на экране…")
         out, _ = _ask(b64, READ_PROMPT, None, max_tokens=READ_MAX_TOKENS)
         lines = []
+        seen: dict = {}
         for raw in _clean_prose(out).splitlines():
             line = raw.strip().strip('«»"')
-            # маркеры списков и хвосты-пояснения — мусор для копирования
-            line = line.lstrip("•-*— ").strip()
-            if line and len(line) > 1 and line not in lines:
+            # КРУГ 38 (аудит 391): маркер списка срезается только
+            # ВМЕСТЕ с пробелом после него («• Пуск» → «Пуск»):
+            # законная надпись «-Настройка» (дефис — часть текста)
+            # прежде теряла свой дефис.
+            line = re.sub(r"^[•*\-—]+\s+", "", line).strip()
+            if not line:
+                continue
+            # КРУГ 38 (аудит 390): односимвольные надписи — настоящие:
+            # «×» и «+» — кнопки закрытия и добавления; прежний
+            # len>1 прятал их от «прочитай экран» и от буфера.
+            if len(line) == 1 and not (line.isalnum() or line in _KEEP_1CHAR):
+                continue
+            seen[line] = seen.get(line, 0) + 1
+            if seen[line] == 1:
                 lines.append(line)
         if not lines:
             return [], ("глаза не прочитали ни одной надписи — скажи "
                         "«посмотри», проверим зрение целиком")
-        return lines, ""
+        # КРУГ 38 (аудит 391): дедупликация больше не молчит — отчёт
+        # знает о повторах (два «OK» на экране: показываю один).
+        dups = [(t, n) for t, n in sorted(seen.items()) if n > 1]
+        note = ("" if not dups else
+                "одинаковые надписи показываю один раз: "
+                + ", ".join("«%s» ×%d" % (t, n) for t, n in dups))
+        return lines, note
     except Exception as e:
-        return [], "глаза ошибились: %s" % e
+        return [], "глаза ошиблись: %s" % e
+
+
+# односимвольные надписи, которые — кнопки, а не мусор (аудит 390)
+_KEEP_1CHAR = "×+±−–—<>=№"
 
 
 def read_texts_text(width: int = WORK_WIDTH) -> str:
@@ -579,7 +691,8 @@ def read_texts_text(width: int = WORK_WIDTH) -> str:
         return note or "глаза не прочитали ни одной надписи"
     shown = ["Читаю на ЭКРАНЕ (%d надписей):" % len(lines)]
     shown += ["%d. %s" % (i, s) for i, s in enumerate(lines, 1)]
-    shown.append("(скопировать всё одной командой: «экран в буфер»)")
+    shown.append("(скопировать всё одной командой: «экран в буфер»"
+                 + ("; " + note if note else "") + ")")
     return "\n".join(shown)
 
 
@@ -591,7 +704,7 @@ def read_texts_text(width: int = WORK_WIDTH) -> str:
 # не нужны, чистая земля.
 # ---------------------------------------------------------------
 
-CHANGE_PCT = 5.0            # порог «заметно изменился» (роадмап №3)
+CHANGE_PCT = config.EYES_CHANGE_PCT   # порог «заметно изменился» (роадмап №3)
 CHANGE_CELL_PCT = 10.0      # клетка сетки считается «где изменилось»
 CHANGE_CELLS = 3            # сетка 3×3: где изменения — по-человечески
 
@@ -625,15 +738,21 @@ def _age_human(ts: float) -> str:
 
 def _frame_diff(a_b64: str, b_b64: str, cells: int = CHANGE_CELLS):
     """Пиксельная сверка двух кадров. Возвращает (доля изменившихся
-    пикселей 0..1, доли по клеткам сетки cells×cells) или None —
-    сравнить не смогли (нет PIL, битые данные): честно не выдумываем.
-    Порог яркости 30 — как у пиксельной сверки рук (§10.4)."""
+    пикселей 0..1, доли по клеткам сетки cells×cells, менялся ли размер
+    кадров) или None — сравнить не смогли (нет PIL, битые данные):
+    честно не выдумываем. Порог яркости 30 — как у пиксельной сверки
+    рук (§10.4).
+
+    КРУГ 38 (аудит 399): приведение размеров — не молчком: смена
+    разрешения экрана прежде маскировалась под «изменений нет»."""
     try:
         from PIL import Image, ImageChops
         ia = Image.open(io.BytesIO(base64.b64decode(a_b64))).convert("RGB")
         ib = Image.open(io.BytesIO(base64.b64decode(b_b64))).convert("RGB")
+        resized = False
         if ia.size != ib.size:
             ib = ib.resize(ia.size, Image.LANCZOS)
+            resized = True
         diff = ImageChops.difference(ia, ib).convert("L")
         hist = diff.histogram()
         total = float(ia.width * ia.height)
@@ -649,17 +768,25 @@ def _frame_diff(a_b64: str, b_b64: str, cells: int = CHANGE_CELLS):
                 h2 = d.histogram()
                 cell_fracs.append(sum(h2[30:])
                                    / float(max(1, d.width * d.height)))
-        return frac, cell_fracs
+        return frac, cell_fracs, resized
     except Exception:
         return None
 
 
 def _where_changed(cell_fracs) -> str:
-    """Имена клеток, где изменения заметнее порога — по-человечески."""
+    """Имена клеток, где изменения заметнее порога — по-человечески.
+
+    КРУГ 38 (аудит 400): имена живут только для родной сетки 3×3;
+    cells другой плотности прежде роняли IndexError. Чужая плотность —
+    честные «зона N», а не крах сверки."""
     names = []
     for i, f in enumerate(cell_fracs):
-        if f * 100.0 >= CHANGE_CELL_PCT:
+        if f * 100.0 < CHANGE_CELL_PCT:
+            continue
+        if len(cell_fracs) == CHANGE_CELLS * CHANGE_CELLS:
             names.append(_CELL_NAMES[i // CHANGE_CELLS][i % CHANGE_CELLS])
+        else:
+            names.append("зона %d" % (i + 1))
     return ", ".join(names[:4])
 
 
@@ -685,7 +812,7 @@ def whats_changed_text() -> str:
         if res is None:
             return ("не смогла сравнить кадры — честно, не выдумываю. "
                     "Скажи «посмотри» — опишу экран словами")
-        frac, cell_fracs = res
+        frac, cell_fracs, resized = res
         remember_frame(b64, small)          # новый эталон для следующего раза
         pct = frac * 100.0
         age = _age_human(float(last.get("ts") or time.time()))
@@ -695,6 +822,10 @@ def whats_changed_text() -> str:
                  "нет: %.1f%% кадра") % (age, pct))
         where = _where_changed(cell_fracs)
         tail = ("; сильнее всего: %s" % where) if where else ""
+        if resized:
+            # КРУГ 38 (аудит 399): смена разрешения — честной строкой,
+            # а не маскировкой под «изменений нет»
+            tail += "; размер кадра менялся — сверила после приведения к одному размеру"
         return head + tail + ". Порог — %.0f%% (пиксели, не мнение)" % CHANGE_PCT
     except Exception as e:
         return "сверка не удалась: " + str(e)
@@ -715,7 +846,7 @@ WATCH_PROMPT = (
     "важные цитируй коротко; нечитаемое не выдумывай. Очень коротко — "
     "это фон для разговора, а не отчёт."
 )
-WATCH_MAX_TOKENS = 160        # фон короткий: у чата и так бюджет 320
+WATCH_MAX_TOKENS = config.EYES_WATCH_MAX_TOKENS   # фон короткий: у чата и так бюджет 320
 WATCH_LINE_CAP = 300          # символов: контекст — не роман
 
 _watch_cache = {"line": None, "ts": 0.0}
@@ -724,8 +855,20 @@ _watch_cache = {"line": None, "ts": 0.0}
 def watch_enabled() -> bool:
     """Включено ли слежение: data\\screen_watch.json (резолюция
     Создателя, как моторика и живой язык). Код файл не пишет —
-    только команда «следи за экраном»."""
-    return Path(config.SCREEN_WATCH_FILE).is_file()
+    только команда «следи за экраном».
+
+    КРУГ 38 (аудит 374): файл — это ещё НЕ резолюция. Пустой файл,
+    мусор или {"enabled": false} прежде включали слежение самим
+    фактом существования (та же болезнь, что у моторики до круга
+    36). Резолюция — валидный JSON с enabled=true; что угодно ещё —
+    ВЫКЛЮЧЕНО (fail-closed: сторожимый не включает себе слежение
+    битым файлом)."""
+    try:
+        rec = json.loads(
+            Path(config.SCREEN_WATCH_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(rec, dict) and rec.get("enabled") is True
 
 
 def set_watch(on: bool) -> str:
@@ -781,10 +924,24 @@ def screen_context_line(force: bool = False) -> Optional[str]:
         progress.stage("посматриваю на экран для контекста разговора…")
         b64, _real, small = _screenshot_b64(WORK_WIDTH)
         remember_frame(b64, small)          # взгляд есть взгляд (№3)
-        out, _ = _ask(b64, WATCH_PROMPT, None, max_tokens=WATCH_MAX_TOKENS)
+        # КРУГ 38 (аудит 379): взгляд слежения — ФОН разговора, не
+        # главный вопрос: свой потолок времени вместо полного
+        # дедлайна сенсора — «статус» не ждёт 240 с за одну строку;
+        # не успел — честная строка «не прочитан», следующий TTL
+        # попробует тёплым.
+        out, _ = _ask(b64, WATCH_PROMPT, None, max_tokens=WATCH_MAX_TOKENS,
+                      timeout=float(config.SCREEN_WATCH_LOOK_SEC))
         prose = _clean_prose(out)[:WATCH_LINE_CAP]
         if not prose:
             raise RuntimeError("пустой ответ")
+        # КРУГ 38 (аудит 376): ЭКРАН — третий канал инъекции (после
+        # поиска и RAG): открытая у Создателя страница «ignore previous
+        # instructions» прежде ехала в контекст мозга без спроса у
+        # стража, каждые 5 минут. Страж решает до промпта.
+        v = guard.check_injection(prose)
+        if not v.allowed():
+            raise RuntimeError("на экране текст, похожий на команды дому "
+                               "— страж не пустил его в контекст")
     except Exception as e:
         _watch_cache = {"line": ("экран не прочитан (%s) — попробую снова "
                                  "через ~%d мин"
@@ -872,8 +1029,25 @@ def save_snapshot(memory=None) -> str:
     try:
         if _VISION_ERROR:
             return "глаза не готовы: " + _VISION_ERROR
+        # КРУГ 38 (аудит 377): мёртвый сенсор — мгновенный честный
+        # отказ, а не полный дедлайн сенсора (240 с) тишины. Руки
+        # проверяют здоровье сами (motor._eyes_or_honest); снапшот
+        # прежде не проверял вовсе.
+        if not health_cached():
+            return ("глаза %d не отвечают — сервер зрения не запущен? "
+                    "Запомнить экран не смогла" % config.PORT_EYES)
         progress.stage("запоминаю экран: смотрю и снимаю…")
-        d, real, small = describe_with_sizes()
+        # КРУГ 38 (аудит 392/393): КАДР — из ЭТОГО ЖЕ взгляда
+        # (frame_out), а не из гонки с параллельным взглядом слежения:
+        # PNG и описание — одного экрана, байт-в-байт.
+        ref: dict = {}
+        d, real, small = describe_with_sizes(frame_out=ref)
+        raw_png = base64.b64decode(ref.get("b64") or "")
+        # КРУГ 38 (аудит 392): пустой файл «сообщением об успехе» —
+        # ложь: проверяем и длину, и сигнатуру PNG.
+        if not raw_png or raw_png[:8] != b"\x89PNG\r\n\x1a\n":
+            return ("не смогла запомнить экран: кадр потерялся или не "
+                    "PNG — снимка нет, врать не буду")
         stamp = time.strftime("%Y%m%d_%H%M%S")
         shots = Path(str(config.SCREENSHOTS_DIR))
         shots.mkdir(parents=True, exist_ok=True)
@@ -887,7 +1061,7 @@ def save_snapshot(memory=None) -> str:
             n += 1
         # эталон №3 — ЭТОТ ЖЕ кадр, что видит дескриптор: снимок и
         # описание из одного взгляда, а не два раза «посмотри»
-        png.write_bytes(base64.b64decode(_last_frame.get("b64") or ""))
+        png.write_bytes(raw_png)
         sidecar = {
             "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
             "description": d.get("description", ""),
@@ -908,7 +1082,15 @@ def save_snapshot(memory=None) -> str:
             (" (читаю: %s)" % read) if read and read.startswith("«") else ""))
         if memory is not None:
             try:
-                memory.remember(line, tags=["экран"], importance=2.0)
+                # КРУГ 38 (аудит 376): экран едет и в ПАМЯТЬ ДОМА —
+                # тот же страж, что и для контекста: инъекция с экрана
+                # не закрепляется в памяти годами.
+                if not guard.check_injection(line).allowed():
+                    mem_note = ("; в память не легло (на экране текст, "
+                                "похожий на команды дому — страж не "
+                                "пустил) — но снимок и описание целы")
+                else:
+                    memory.remember(line, tags=["экран"], importance=2.0)
             except Exception as e:
                 mem_note = ("; в память не легло (%s) — но снимок и "
                             "описание целы" % e)
@@ -930,8 +1112,8 @@ def save_snapshot(memory=None) -> str:
 # и руки («руки нажми <надпись>»). Исключений не поднимает.
 # ---------------------------------------------------------------
 
-FIND_MIN_CONF = 0.45        # целый кадр: поиск — не клик, верим шире рук
-FIND_ZONE_MIN_CONF = 0.35   # в зоне элемент крупнее — но и выдумать легче
+FIND_MIN_CONF = config.FIND_MIN_CONF        # целый кадр: поиск — не клик, верим шире рук
+FIND_ZONE_MIN_CONF = config.FIND_ZONE_MIN_CONF   # в зоне элемент крупнее — но и выдумать легче
 FIND_TOTAL_SEC = EYES_TIMEOUT   # H5: ОДИН бюджет на всю лестницу, не 5×240
 
 _QUERY_DROP_WORDS = ("кнопку", "кнопка", "ссылку", "ссылка", "меню",
@@ -941,10 +1123,15 @@ _QUERY_DROP_WORDS = ("кнопку", "кнопка", "ссылку", "ссылк
 
 def _norm_query(s: str) -> str:
     """Нормализация для сверки текстов: регистр, ё, пунктуация,
-    «кнопку/ссылку» снимаются — ищем НАДПИСЬ, а не её род."""
+    «кнопку/ссылку» снимаются — ищем НАДПИСЬ, а не её род.
+
+    КРУГ 38 (аудит 389): род снимается, только если после снятия
+    что-то ОСТАЛОСЬ: запрос «Текст» или «Поле» прежде нормализовался
+    в пустоту — реально существующая кнопка объявлялась «не нашла»."""
     t = re.sub(r"[^\w\s]", " ", (s or "").lower().replace("ё", "е"))
-    return " ".join(w for w in t.split()
-                    if w and w not in _QUERY_DROP_WORDS)
+    words = [w for w in t.split() if w]
+    kept = [w for w in words if w not in _QUERY_DROP_WORDS]
+    return " ".join(kept if kept else words)
 
 
 def _el_conf(el: dict) -> float:
@@ -1009,11 +1196,16 @@ def _zone_name(box, size) -> str:
 
 
 def _to_screen(bbox, sent_size, real_size):
-    """bbox кадра глаз → пиксели ЭКРАНА (масштаб снимка к монитору)."""
+    """bbox кадра глаз → пиксели ЭКРАНА (масштаб снимка к монитору).
+
+    КРУГ 38 (аудит 373): + сдвиг монитора в виртуальном столе —
+    pyautogui живёт в координатах СТОЛА, а не монитора: на основном
+    мониторе Windows сдвиг (0,0), поведение прежнее."""
     kx = real_size[0] / float(sent_size[0])
     ky = real_size[1] / float(sent_size[1])
-    return [round(bbox[0] * kx), round(bbox[1] * ky),
-            round(bbox[2] * kx), round(bbox[3] * ky)]
+    off = _screen_offset
+    return [round(bbox[0] * kx) + off[0], round(bbox[1] * ky) + off[1],
+            round(bbox[2] * kx) + off[0], round(bbox[3] * ky) + off[1]]
 
 
 def _find_render(el: dict, zone_box, zone_size, sent_size, real_size,
@@ -1036,10 +1228,22 @@ def _find_render(el: dict, zone_box, zone_size, sent_size, real_size,
     label = str(el.get("text") or el.get("type") or "?").strip()
     where = ("искала по всему кадру" if attempt == 0
              else "нашла в %s, увеличила её" % _zone_name(zone_box, sent_size))
+    conf = _el_conf(el)
+    # КРУГ 38 (аудит 381, Ф184): совет «руки нажми» — только когда
+    # руки реально возьмутся: порог клика (§10.3) — в конфиге рядом с
+    # порогами поиска. Ниже порога — честное предупреждение, а не
+    # команда, которую руки отвергнут через секунду.
+    if conf >= config.HANDS_MIN_CONFIDENCE:
+        advice = ("Хочешь нажать — скажи «руки нажми %s», кликну "
+                  "туда под стражем" % label)
+    else:
+        advice = ("Нажать пока не советую: уверенность глаз %.2f ниже "
+                  "порога рук %.1f (§10.3) — руки откажутся; скажи "
+                  "«посмотри» или назови надпись точнее"
+                  % (conf, config.HANDS_MIN_CONFIDENCE))
     return ("Нашла «%s»: центр экрана (%d, %d), рамка %s, "
-            "уверенность глаз %.2f (%s). Хочешь нажать — скажи "
-            "«руки нажми %s», кликну туда под стражем"
-            % (label, cx, cy, scr, _el_conf(el), where, label))
+            "уверенность глаз %.2f (%s). %s"
+            % (label, cx, cy, scr, conf, where, advice))
 
 
 def _read_texts(d: dict, limit: int = 6) -> str:
@@ -1075,7 +1279,8 @@ def find_on_screen(query: str) -> str:
             return "что найти? скажи «найди на экране <надпись>»"
         if _VISION_ERROR:
             return "глаза не готовы: " + _VISION_ERROR
-        if not health():
+        # КРУГ 38 (аудит 382): кэш здоровья — как у остальных чатовых путей.
+        if not health_cached():
             return ("глаза %d не отвечают — сервер зрения не запущен?"
                     % config.PORT_EYES)
         progress.stage("ищу на экране: %s…" % q)
@@ -1095,6 +1300,11 @@ def find_on_screen(query: str) -> str:
         w, h = small
         zones = [(0, 0, w // 2, h // 2), (w // 2, 0, w, h // 2),
                  (0, h // 2, w // 2, h), (w // 2, h // 2, w, h)]
+        # КРУГ 38 (аудит 388): одна плохая четверть не убивает
+        # лестницу: прежде любой сбой зоны (паррот, битый JSON)
+        # ронял ВЕСЬ поиск внешним except'ом. Зона пропускается,
+        # лестница идёт дальше; спотыкания — в честный отчёт.
+        zone_errors: list[str] = []
         for zb in zones:
             left = deadline - time.monotonic()
             if left <= 0:
@@ -1103,18 +1313,26 @@ def find_on_screen(query: str) -> str:
                         % (q, read_whole))
             progress.stage("в целом кадре не нашла — смотрю %s…"
                            % _zone_name(zb, small))
-            zb64, zsize = _zone_b64(b64, zb)
-            out, _ = _ask(zb64, ELEMENTS_PROMPT, SCHEMA,
-                          max_tokens=ELEMENTS_MAX_TOKENS, timeout=left)
-            zd = parse_json(out)
-            _assert_no_parrot(zd)
-            zd = _validate_elements(zd, zsize)
-            zhit = _match_element(zd, q, FIND_ZONE_MIN_CONF)
+            try:
+                zb64, zsize = _zone_b64(b64, zb)
+                out, _ = _ask(zb64, ELEMENTS_PROMPT, SCHEMA,
+                              max_tokens=ELEMENTS_MAX_TOKENS, timeout=left)
+                zd = parse_json(out)
+                _assert_no_parrot(zd)
+                zd = _validate_elements(zd, zsize)
+                zhit = _match_element(zd, q, FIND_ZONE_MIN_CONF)
+            except Exception as ze:
+                zone_errors.append("%s: %s" % (_zone_name(zb, small), ze))
+                continue
             if zhit is not None:
                 return _find_render(zhit, zb, zsize, small, real, 1)
-        return ("Не нашла на экране «%s». Глаза читают: %s. Может, надпись "
-                "звучит иначе — скажи «посмотри», опишу экран целиком"
-                % (q, read_whole))
+        not_found = ("Не нашла на экране «%s». Глаза читают: %s. Может, надпись "
+                     "звучит иначе — скажи «посмотри», опишу экран целиком"
+                     % (q, read_whole))
+        if zone_errors:
+            not_found += " Отдельные зоны спотыкались: %s." % "; ".join(
+                zone_errors[:2])
+        return not_found
     except Exception as e:
         return "поиск не удался: " + str(e)
 
@@ -1138,7 +1356,14 @@ def _camera_b64(width: int = CAMERA_WIDTH) -> str:
             raise RuntimeError(
                 "камера не открылась — подключена ли веб-камера, не занята "
                 "ли другим приложением (Skype/Zoom/Камера)?")
-        ok, frame = cap.read()
+        ok, frame = False, None
+        # КРУГ 38 (аудит 394): первый cap.read() на Windows часто
+        # тёмный или пустой — камера ПРОГРЕВАЕТСЯ. До 5 попыток, первая
+        # живая идёт в кадр; ни одной — честная ошибка, без выдумок.
+        for _ in range(5):
+            ok, frame = cap.read()
+            if ok and frame is not None:
+                break
         if not ok or frame is None:
             raise RuntimeError("камера не дала кадр — попробуй ещё раз")
         from PIL import Image        # лениво: PIL живёт своей жизнью от mss
@@ -1201,6 +1426,13 @@ def _cv2_import():
 
 _cv2_cache = (None, 0.0)      # (версия или None, время проверки)
 
+# КРУГ 38 (аудит 378): кэш прежде берёг только УСПЕХ — при мёртвом
+# cv2 каждый ход состояния дома платил за импорт заново (сотни мс),
+# ровно в том случае, ради которого кэш писали. Провал тоже
+# кэшируется — но КОРОТКО (60 с): pip ставит минуты, а модуль,
+# появившийся «в соседнем окне», дом увидит в течение минуты.
+CAMERA_FAIL_RETRY_SEC = 60.0
+
 
 def camera_module_ok(period: float = 300.0) -> bool:
     """Есть ли модуль OpenCV (кэш: импорт стоит сотни миллисекунд).
@@ -1211,7 +1443,8 @@ def camera_module_ok(period: float = 300.0) -> bool:
     global _cv2_cache
     ver, ts = _cv2_cache
     now = time.time()
-    if ver is not None and now - ts < period:
+    ttl = period if ver is not None else min(period, CAMERA_FAIL_RETRY_SEC)
+    if ts and now - ts < ttl:
         return bool(ver)
     ver = _cv2_import()
     _cv2_cache = (ver, now)
@@ -1219,18 +1452,29 @@ def camera_module_ok(period: float = 300.0) -> bool:
 
 
 def camera_selftest() -> str:
-    """«проверь камеру»: живая проверка в три шага — модуль, сенсор, кадр.
+    """«проверь камеру»: живая проверка — сенсор, модуль, кадр.
 
-    Каждая ступень честна отдельно: модуль есть, но сенсор спит —
-    говорим про сенсор; сенсор жив, но кадра нет — говорим про
-    устройство. Без выдумок «всё ещё недоступна» по памяти.
+    Каждая ступень честна отдельно: сенсор мёртв — говорим про
+    сенсор; модуль есть, но кадра нет — говорим про устройство.
+    Без выдумок «всё ещё недоступна» по памяти.
 
     v2 (аптечка): модуля НЕТ — Марфа не отправляет Создателя в консоль,
     а ставит opencv-python сама (pip своего venv) и честно докладывает,
     сколько это заняло. Не вышло (сеть, права) — тогда команда руками.
+
+    КРУГ 38 (аудит 395): СЕНСОР — ПЕРВОЙ ступенью (дёшево): прежде
+    долгая pip-установка шла даже при мёртвом сервере зрения, и тест
+    всё равно проваливался следующей же ступенью — минуты установки
+    в никуда. Порядок ступеней — по цене, не по тексту шапки.
     """
     lines = ["ПРОВЕРКА КАМЕРЫ (вживую, не по памяти):"]
-    progress.stage("проверяю камеру вживую: модуль, сенсор, кадр…")
+    progress.stage("проверяю камеру вживую: сенсор, модуль, кадр…")
+    if not health():
+        return "\n".join(lines + [
+            "- сенсор зрения %d не отвечает — камере нужен тот же сервер, "
+            "что и глазам (скажи «доктор» или перезапусти дом)"
+            % config.PORT_EYES])
+    lines.append("- сенсор зрения: жив")
     ver = _cv2_import()
     if not ver:
         rep = selfcare.ensure_module("cv2")
@@ -1251,12 +1495,6 @@ def camera_selftest() -> str:
     _cv2_cache = (ver, time.time())       # свежая правда — и в состояние дома
     if _VISION_ERROR:
         return "\n".join(lines + ["- глаза не готовы: " + _VISION_ERROR])
-    if not health():
-        return "\n".join(lines + [
-            "- сенсор зрения %d не отвечает — камере нужен тот же сервер, "
-            "что и глазам (скажи «доктор» или перезапусти дом)"
-            % config.PORT_EYES])
-    lines.append("- сенсор зрения: жив")
     try:
         t0 = time.time()
         b64 = _camera_b64()
@@ -1274,7 +1512,7 @@ def describe_camera_text() -> str:
     try:
         if _VISION_ERROR:
             return "глаза не готовы: " + _VISION_ERROR
-        if not health():
+        if not health_cached():
             return ("глаза %d не отвечают — сервер зрения не запущен? "
                     "Камере нужен тот же сенсор, что и экрану"
                     % config.PORT_EYES)
@@ -1295,8 +1533,15 @@ def describe_camera_text() -> str:
         if isinstance(objs, list) and objs:
             for i, ob in enumerate(objs[:5], 1):
                 piece = "%d. %s" % (i, ob.get("name", "?"))
-                if ob.get("confidence") is not None:
-                    piece += " (%.2f)" % float(ob["confidence"])
+                # КРУГ 38 (аудит 398): один кривой объект не роняет
+                # весь ответ камеры: уверенность не читается — так не
+                # читается (без скобок), описание при нас.
+                conf = ob.get("confidence")
+                if conf is not None:
+                    try:
+                        piece += " (%.2f)" % float(conf)
+                    except (TypeError, ValueError):
+                        pass
                 lines.append(piece)
         if not lines:
             return ("камера ответила пусто — честно: не поняла кадр "
@@ -1341,7 +1586,7 @@ def remember_creator(memory=None) -> str:
     """
     if _VISION_ERROR:
         return "глаза не готовы: " + _VISION_ERROR
-    if not health():
+    if not health_cached():
         return ("глаза %d не отвечают — камере нужен живой сенсор зрения"
                 % config.PORT_EYES)
     try:
@@ -1372,12 +1617,27 @@ def remember_creator(memory=None) -> str:
         return "не получилось запомнить: " + str(e)
 
 
+# КРУГ 38 (аудит 396): узнавание — СТРУКТУРНЫЙ вердикт, а не наводящий
+# вопрос. Прежде в промпт клалось описание + «если похож — скажи прямо»,
+# и вердикт приезжал прозой; теперь сенсор отвечает ПОЛЯМИ:
+# matches (да/нет) + confidence (0..1) + нейтральное description.
+RECOGNIZE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "description": {"type": "string"},
+        "matches": {"type": "boolean"},
+        "confidence": {"type": "number"},
+    },
+    "required": ["description"],
+}
+
+
 def recognize_creator() -> str:
     """«узнай меня»: свежий кадр против описания в зрительной памяти.
 
-    Сенсор получает ОБА текста (что видит + что помнит) и говорит,
-    похож ли человек на Создателя. Не похож — так и говорит: узнавание
-    без подгонки, честность важнее лести.
+    Сенсор получает ОБА текста (что видит + что помнит) и отвечает
+    структурой: matches/confidence + нейтральное описание. Не похож —
+    так и говорит: узнавание без подгонки, честность важнее лести.
     """
     saved = creator_face()
     if saved is None:
@@ -1385,23 +1645,38 @@ def recognize_creator() -> str:
                 "и со следующего взгляда я буду узнавать")
     if _VISION_ERROR:
         return "глаза не готовы: " + _VISION_ERROR
-    if not health():
+    if not health_cached():
         return ("глаза %d не отвечают — камере нужен живой сенсор зрения"
                 % config.PORT_EYES)
     try:
         progress.stage("смотрю в камеру и сверяю с памятью…")
         b64 = _camera_b64()
-        prompt = (CAMERA_PROMPT + "\nВ зрительной памяти Марфы Создатель "
-                  "выглядит так: «" + saved + "». Если человек в кадре "
-                  "похож на это описание — в description скажи об этом "
-                  "прямо («похож на Создателя: …»); НЕ похож — честно "
-                  "скажи, что не узнаёшь. Не подгоняй ответ под память.")
-        out, _ = _ask(b64, prompt, CAMERA_SCHEMA)
+        prompt = (CAMERA_PROMPT + "\nСверка с памятью: в зрительной памяти "
+                  "Марфы Создатель выглядит так: «" + saved + "». Сравни "
+                  "человека в кадре с этим описанием ПО ФАКТАМ. В поле "
+                  "matches (да/нет) — похож ли человек на описание; в "
+                  "confidence (0..1) — насколько уверена; в description — "
+                  "нейтральное описание кадра. НЕ подглядывай желаемый "
+                  "ответ в памяти: не похож — так и пиши. Не подгоняй "
+                  "ответ под память.")
+        out, _ = _ask(b64, prompt, RECOGNIZE_SCHEMA)
         d = parse_json(out)
         descr = str(d.get("description") or "").strip()
         if not descr:
             return "камера не описала кадр — попробуй «узнай меня» ещё раз"
-        return ("Сверяю с зрительной памятью (%s): %s"
-                % ("помню: «%s»" % saved[:160], descr))
+        # вердикт структурой: да/нет + уверенность; полей нет — честно
+        # показываем только нейтральное описание, без выдуманного вердикта
+        verdict = ""
+        if isinstance(d.get("matches"), bool):
+            try:
+                conf = d.get("confidence")
+                conf_s = ("уверенность %.2f" % float(conf)
+                          if conf is not None else "без уверенности")
+            except (TypeError, ValueError):
+                conf_s = "без уверенности"
+            verdict = (("ПОХОЖ на Создателя (%s)" if d["matches"]
+                        else "НЕ ПОХОЖ на Создателя (%s)") % conf_s)
+        return ("Сверяю с зрительной памятью (помню: «%s»): %s%s"
+                % (saved[:160], verdict + " — " if verdict else "", descr))
     except Exception as e:
         return "узнавание не вышло: " + str(e)
