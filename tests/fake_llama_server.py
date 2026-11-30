@@ -21,6 +21,9 @@ class FakeLlamaServer(ThreadingHTTPServer):
         self.reply_status = 200       # 500 имитирует брак сервера
         self.calls: list[dict] = []   # список входящих payload'ов
         self.usage_extra: dict = {}   # досказать в usage (промпт-токены и пр.)
+        # Ф185 «КРАН»: живой контекст, который сервер называет в /props
+        # (None — сервер не знает /props, как старая сборка)
+        self.n_ctx = 8192
 
     @property
     def base_url(self) -> str:
@@ -43,6 +46,14 @@ class FakeLlamaHandler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         if self.path == "/health":
             self._send({"status": "ok"})
+        elif self.path == "/props":
+            # Ф185 «КРАН»: как у живого llama-server — n_ctx в
+            # default_generation_settings; n_ctx=None — старая сборка без /props
+            if self.server.n_ctx is None:
+                self._send({"error": "нет такого пути"}, 404)
+            else:
+                self._send({"default_generation_settings":
+                            {"n_ctx": self.server.n_ctx}})
         else:
             self._send({"error": "нет такого пути"}, 404)
 

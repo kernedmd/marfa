@@ -132,6 +132,7 @@ from core import uptime as _uptime   # H7 аудита: момент рожде�
 # (панель поднимает агента на старте), а не первый запрос
 from core.brain import BrainClient, is_refusal
 from core.memory import Memory
+from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
 
 
 def _lesson(kind: str, text: str) -> None:
@@ -2960,6 +2961,11 @@ class Agent:
             raise   # ядро+доктрина не влезают — ЧП дома, честный отказ в _dispatch
         for d in rep.dropped:
             _lesson("контекст-обрезан", d)   # что не влезло — видно архитектору
+        # Ф185 «КРАН» (круг 31): настоящая статика меряется при каждой
+        # сборке — кран считает остаток контекста для хвоста от НЕЁ, а не
+        # от бюджета 5500 (честный остаток №481: худший случай бюджетов
+        # 5500+1000+1700+768+200 = 9168 > 8192 жил на удаче живой статики)
+        self._static_est = config.token_estimate(prompt)
         return prompt
 
     def _turn_context(self, user_text: str) -> str:
@@ -3041,7 +3047,15 @@ class Agent:
         фактов) выживают всегда. Потолок brain.ask_json остаётся вторым
         замком: после этой сборки он для заповедей не срабатывает.
         """
-        cap = int(config.TURN_CONTEXT_MAX_CHARS)
+        # Ф185 «КРАН» (круг 31): потолок хвоста — от ЖИВОГО контекста
+        # сервера (/props) и настоящей статики. Сервер не назвал правду
+        # (спал, старая сборка) — потолок прежний из закона дома: поведение
+        # не меняется молча. Кран в броне: споткнулся — закон как был.
+        try:
+            cap, _valve = ctxvalve.turn_cap_chars(
+                getattr(self, "_static_est", None))
+        except Exception:
+            cap = int(config.TURN_CONTEXT_MAX_CHARS)
         sep = len("\n\n")
         lux = [p for p in parts if p]
 
