@@ -1,0 +1,33 @@
+# --- Рантайм дома Марфа (в venv ставит scripts\04_install_qlora.ps1) ---
+psutil>=5.9
+flask>=3.0
+requests>=2.31
+
+# --- Зрение: снимок экрана для глаз (core\eyes.py; mss раньше ехал
+# транзитивно/вручную — теперь заявлен честно, синк ставит requirements) ---
+mss>=9.0
+pillow>=10.0
+
+# --- Память: основной бэкенд ChromaDB; при его отсутствии дом работает на JSON-фоллбэке (ADR-006) ---
+chromadb>=0.5; platform_system == "Windows"
+
+# --- Уши: обёртка микрофона для демо-режима (sensors\ears.py --demo);
+# колесо для Windows несёт PortAudio внутри, отдельных драйверов не надо ---
+sounddevice>=0.4.6; platform_system == "Windows"
+
+# --- Руки: моторика (реальные клики/печать, core\motor.py). Без него —
+# честный сухой режим: план действий без движения мыши ---
+pyautogui>=0.9.54; platform_system == "Windows"
+
+# --- Буфер обмена (№18 роадмапа 30, core\hands.py clipboard_write):
+# «в буфер <текст>» и печать кириллицы руками (кладу и вставляю ctrl+v).
+# Без него — честный отказ, аптечка поставит сама ---
+pyperclip>=1.8; platform_system == "Windows"
+
+# --- Камера: «посмотри в камеру» (веб-камера как второй источник зрения,
+# core\eyes.py). Без него — честная ошибка с командой установки ---
+opencv-python>=4.9; platform_system == "Windows"
+
+# --- QLoRA-стек ставится отдельной командой с CUDA-индексом (см. 04_install_qlora.ps1):
+# torch --index-url https://download.pytorch.org/whl/cu118
+# bitsandbytes peft trl transformers accelerate huggingface_hub
