@@ -133,6 +133,7 @@ from core import uptime as _uptime   # H7 аудита: момент рожде�
 from core.brain import BrainClient, is_refusal
 from core.memory import Memory
 from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
+from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
 
 
 def _lesson(kind: str, text: str) -> None:
@@ -1594,6 +1595,12 @@ class Agent:
             return Reply(daypulse.render(), "python", "pulse")
         if lowq in ("энергия дома", "энергия", "сколько сил"):
             return Reply(energy.render(), "python", "energy")
+        # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31, №50 триажа): темп и простор
+        # ответов — голосом Создателя. «Точный» — закон дома как был,
+        # «быстрый»/«творческий» — явное распоряжение. Режимы правят
+        # ТОЛЬКО разговором: дневник, рефлексии и аналитика — на законе.
+        if lowq in speechmode.COMMANDS:
+            return Reply(speechmode.command(lowq), "python", "speechmode")
         m = answercache.parse(t)
         if m and m[0] == "forget":
             return Reply(answercache.forget_all(), "python", "answercache")
@@ -3687,9 +3694,13 @@ class Agent:
                 decision = self.brain.ask_json(
                     user_text + nudge, system_extra=system_extra,
                     history=history,
-                    max_tokens=config.BRAIN_ANSWER_TOKENS,
+                    # Ф186 «РЕЖИМЫ РЕЧИ»: бюджет и сэмплинг — от режима
+                    # (точный = закон дома: 320 ток, характер доктрины)
+                    max_tokens=speechmode.gen_tokens(
+                        config.BRAIN_ANSWER_TOKENS),
                     on_text=progress.preview,
-                    turn_context=turn_context)
+                    turn_context=turn_context,
+                    sampling=speechmode.sampling())
             except Exception as e:
                 _lesson("мозг-недоступен", str(e))
                 # Урок переписки 22.11: голое «timed out» Создатель читает как
