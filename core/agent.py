@@ -134,6 +134,7 @@ from core.brain import BrainClient, is_refusal
 from core.memory import Memory
 from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
 from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
+from core import benchlog  # Ф187 «ЗАМЕР» (круг 31): скорость мозга живыми цифрами
 
 
 def _lesson(kind: str, text: str) -> None:
@@ -1601,6 +1602,12 @@ class Agent:
         # ТОЛЬКО разговором: дневник, рефлексии и аналитика — на законе.
         if lowq in speechmode.COMMANDS:
             return Reply(speechmode.command(lowq), "python", "speechmode")
+        # Ф187 «ЗАМЕР» (круг 31, бывшая Ф103 бэклога): скорость мозга
+        # живыми цифрами из data\bench_log.jsonl. Мозг молчит — это его
+        # собственный журнал, а не фантазия 30B («цифры или ничего»).
+        # Живой прогон — кнопка 97: чат не виснет на двух минутах CPU.
+        if lowq in ("замер", "замер скорости", "скорость мозга"):
+            return Reply(benchlog.render_last(), "python", "bench")
         m = answercache.parse(t)
         if m and m[0] == "forget":
             return Reply(answercache.forget_all(), "python", "answercache")
