@@ -306,9 +306,13 @@ if exist scripts\clean_home.py (
 )
 
 :: ---------- 4. Взять в коммит всё, кроме игнорируемого ----------
-rem тяжёлые сборки llama.cpp, приехавшие в старые снимки, выводим из git
-rem (на диске остаются; впредь их держит .gitignore)
-git rm -r -q --cached llama-cuda llama-vulkan 2>nul && echo     llama-cuda, llama-vulkan выведены из git ^(на диске остались^)
+rem тяжёлые рантайм-сборки из старых снимков выводим из git ПОРЯДНО:
+rem одна строка на каталог — свежему дому llama нечего выводить, и
+rem атомарный git rm с тремя путями падал целиком (урок хирургии 30.11);
+rem на диске всё остаётся, впредь их держит .gitignore
+git rm -r -q --cached llama-cuda 2>nul && echo     llama-cuda выведен из git ^(на диске остались^)
+git rm -r -q --cached llama-vulkan 2>nul && echo     llama-vulkan выведен из git ^(на диске остались^)
+git rm -r -q --cached whisper.cpp 2>nul && echo     whisper.cpp выведен из git ^(на диске остались^)
 git add -A
 
 rem страховка от крупных файлов (>50 МБ)
@@ -484,7 +488,7 @@ exit /b 0
 
 :ensure_gitignore
 if not exist .gitignore type nul > .gitignore
-for %%e in ("models/" "downloads/" "*.gguf" "*.safetensors" "venv/" "python311/" "tools/" "data/" "logs/" ".env" ".env.*" "__pycache__/" "*.pyc" ".pytest_cache/" "incoming/" "outgoing/" "*.bundle" "_trash/" "llama.cpp/" "llama-cuda/" "llama-vulkan/" ".git_old/" "node_modules/" "marfa/") do (
+for %%e in ("models/" "downloads/" "*.gguf" "*.safetensors" "venv/" "python311/" "tools/" "data/" "logs/" ".env" ".env.*" "__pycache__/" "*.pyc" ".pytest_cache/" "incoming/" "outgoing/" "*.bundle" "_trash/" "llama.cpp/" "llama-cuda/" "llama-vulkan/" "whisper.cpp/" ".git_old/" "node_modules/" "marfa/") do (
   findstr /x /c:%%e .gitignore >nul 2>&1 || echo %%~e>>.gitignore
 )
 exit /b 0

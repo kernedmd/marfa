@@ -77,10 +77,31 @@ def test_push_failure_not_fatal():
 
 
 def test_heavy_llama_builds_out_of_git():
-    """Сборки llama-cuda/llama-vulkan — рантайм: в игноре и выводятся из git."""
+    """Сборки llama-cuda/llama-vulkan — рантайм: в игноре и выводятся из git.
+
+    Хирургия-30.11: строка вывода стала по-порядной. В свежем доме llama
+    не затрекана, а атомарный git rm с тремя путями падал ЦЕЛИКОМ на
+    отсутствующем pathspec — whisper.cpp не выгонялся бы никогда.
+    Каждый каталог теперь выводит сам себя, отказ молчит честно (2>nul).
+    """
     t = _text()
     assert "llama-cuda/" in t and "llama-vulkan/" in t  # .gitignore кнопкой
-    assert "git rm -r -q --cached llama-cuda llama-vulkan" in t
+    assert "git rm -r -q --cached llama-cuda" in t
+    assert "git rm -r -q --cached llama-vulkan" in t
+
+
+def test_whisper_binaries_out_of_git():
+    """Сборки whisper.cpp — рантайм ушей: в игноре и выводятся из git.
+
+    Хирургия-30.11: кнопка пересобрала историю дома (порог 100 МБ), и
+    свежий снимок родился с 20,2 МБ exe/dll внутри. Скачиваемое не живёт
+    в git: .gitignore держит whisper.cpp/, кнопка выводит его из индекса
+    ПОРЯДНО (отдельной строкой — урок атомарного git rm), на диске всё
+    остаётся — уши живут.
+    """
+    t = _text()
+    assert "whisper.cpp/" in t  # .gitignore кнопкой (ensure_gitignore)
+    assert "git rm -r -q --cached whisper.cpp" in t
 
 
 def test_self_update_via_temp_copy():
