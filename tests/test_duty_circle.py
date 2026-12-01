@@ -34,7 +34,8 @@ import pytest
 from core import config, creator_gate, daypulse, energy, loghygiene
 from core.agent import Agent
 from core.brain import BrainClient
-from core.identity import DUTY_GROUPS, FAST_COMMANDS, duty_names, duty_report, manifest_slim
+from core.identity import (DUTY_GROUPS, FAST_COMMANDS, catalog_block,
+                                   duty_names, duty_report, manifest_slim)
 from core.memory import Memory
 from safety import guard
 from tests.fake_llama_server import start_fake_brain
@@ -110,11 +111,14 @@ def test_duty_command_variants(agent, srv):
 
 
 def test_duty_names_in_slim_manifest():
-    """Диета (Ф76): имена ездят в стройном манифесте — мозг знает
-    витрину и может подсказать её Создателю дословно."""
+    """Диета (Ф76) + КРУГ 41 (№482): мозг видит витрину дежурства на
+    ДВУХ этажах — статикой (ядро команд) или по родству (блок каталога
+    в родственный ход: слова о дежурстве приносят имена витрины)."""
     slim = manifest_slim()
-    assert "что ты можешь без мозга" in slim
-    assert "гигиена" in slim
+    digest = catalog_block("что ты можешь без мозга")
+    for name in ("что ты можешь без мозга", "гигиена"):
+        assert name in slim or name in digest, \
+            "мозг слеп к имени витрины: " + name
 
 
 def test_duty_report_groups_render():
