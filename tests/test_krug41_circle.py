@@ -348,13 +348,24 @@ def test_catalog_dies_last_in_tail_diet(agent, monkeypatch):
 def test_growth_alarm_fires_once_and_resets(agent, monkeypatch):
     """№481: система у 95% потолка — урок архитектору ОДИН раз на
     случай (гистерезис): №482 подкрался тихо — 10 кругов роста никто
-    не замечал. Вернулась на диету — тревога взводится снова."""
+    не замечал. Вернулась на диету — тревога взводится снова.
+
+    КРУГ 42 (продление якоря): вбитый потолок 3950 жил под систему
+    круга 41 (~3834); законы круга 42 вырастили её до ~4081 — жёсткий
+    потолок стал ЗАКОННЫМ ЧП (ядро не влезает — ValueError до тревоги).
+    Потолок теперь ОТ ЖИВОЙ СИСТЕМЫ: влезает и ≥95% — окно живёт,
+    якорь меряет тревогу, а не вчерашнее число."""
     import core.agent as agent_mod
     seen = []
     monkeypatch.setattr(agent_mod, "_lesson",
                         lambda kind, text: seen.append((kind, text)))
-    # тесный потолок: живая система (~3800) становится «жирной»
-    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", 3950)
+    # тесный потолок — ОТ ЖИВОЙ СИСТЕМЫ: влезает с запасом 5 ток
+    # (build_system молчит) и ≥95% (тревога обязана сработать)
+    live = config.token_estimate(
+        BrainClient.PREAMBLE + "\n" + agent._static_system())
+    tight = live + 5
+    assert tight * 19 <= live * 20, "потолок не дотянул до 95%"
+    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", tight)
     agent._static_system()
     assert seen, "тревога роста промолчала"
     assert seen[0][0] == "система-растёт"
@@ -364,7 +375,7 @@ def test_growth_alarm_fires_once_and_resets(agent, monkeypatch):
     monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", 4300)
     agent._static_system()
     assert agent.__class__._system_fat_warned is False
-    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", 3950)
+    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", tight)
     agent._static_system()
     assert len([s for s in seen if s[0] == "система-растёт"]) == 2
 
