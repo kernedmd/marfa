@@ -2223,3 +2223,61 @@
 {"ts": "2026-11-30T19:27:47", "kind": "мозг-недоступен", "text": "сервер мозга сказал: {'code': 500, 'message': 'Context size has been exceeded.', 'type': 'server_error'}"}
 {"ts": "2026-11-30T19:27:47", "kind": "мозг-недоступен", "text": "сервер мозга сказал: {'code': 500, 'message': 'Context size has been exceeded.', 'type': 'server_error'}"}
 {"ts": "2026-11-30T19:51:04", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-11-30T21:46:11", "kind": "расписание-сбой", "text": "работа «diary» упала: 'utf-8' codec can't decode byte 0xbd in position 2357212: invalid start byte"}
+{"ts": "2026-11-30T21:46:13", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-11-30T21:46:13", "kind": "доктор-осмотр", "text": "мёртвые: eyes, drive; поднято: 1"}
+{"ts": "2026-11-30T21:50:11", "kind": "сказка-инструментом", "text": "мозг позвал: {'tool': 'sozday_instrument', 'args': {'имя': 'сказка_про_трех_сестер', 'что_делает': 'Создает ночь, в которой три сестры — Соня, Стеша и Есения — делятся мечтами и находят в себе силы сражаться с тенью, что преследует их в темноте.'}}"}
+{"ts": "2026-11-30T21:54:30", "kind": "мозг-зацикливание", "text": "Марфа придумает красивую сказку"}
+{"ts": "2026-11-30T22:16:40", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-11-30T23:15:52", "kind": "расписание-сбой", "text": "работа «diary» упала: 'utf-8' codec can't decode byte 0xbd in position 2357212: invalid start byte"}
+{"ts": "2026-11-30T23:15:54", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-11-30T23:15:54", "kind": "доктор-осмотр", "text": "мёртвые: eyes, drive; поднято: 1"}
+{"ts": "2026-11-30T23:24:38", "kind": "контекст-диета", "text": "хвост хода: «ПАМЯТЬ (что дом вспомнил по теме — читай, опирайся, не повто…» не влез — заповеди неприкосновенны"}
+{"ts": "2026-11-30T23:25:19", "kind": "контекст-диета", "text": "хвост хода: «ПАМЯТЬ (что дом вспомнил по теме — читай, опирайся, не повто…» не влез — заповеди неприкосновенны"}
+{"ts": "2026-11-30T23:27:36", "kind": "мозг-недоступен", "text": "сервер мозга сказал: {'code': 500, 'message': 'Context size has been exceeded.', 'type': 'server_error'}"}
+{"ts": "2026-11-30T23:27:36", "kind": "мозг-недоступен", "text": "сервер мозга сказал: {'code': 500, 'message': 'Context size has been exceeded.', 'type': 'server_error'}"}
+{"ts": "2026-11-30T23:28:07", "kind": "мозг-недоступен", "text": "[WinError 10054] Удаленный хост принудительно разорвал существующее подключение"}
+{"ts": "2026-11-30T23:46:36", "kind": "расписание-сбой", "text": "работа «diary» упала: 'utf-8' codec can't decode byte 0xbd in position 2357212: invalid start byte"}
+{"ts": "2026-11-30T23:46:39", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-11-30T23:46:39", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-11-30T23:47:04", "kind": "контекст-диета", "text": "хвост хода: «ПАМЯТЬ (что дом вспомнил по теме — читай, опирайся, не повто…» не влез — заповеди неприкосновенны"}
+{"ts": "2026-12-01T00:17:01", "kind": "инструмент-без-аргументов", "text": "мозг позвал: {'tool': 'тишина', 'args': {}}"}
+{"ts": "2026-12-01T00:28:52", "kind": "мозг-попугай", "text": "Пусть тебе приснится тёплая комната. И тишина. И присутствие."}
+{"ts": "2026-12-01T00:47:08", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T00:47:08", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T01:47:35", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T01:47:35", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T02:48:00", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T02:48:00", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T03:48:26", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T03:48:26", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T04:48:52", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T04:48:52", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T05:49:18", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T05:49:18", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T06:49:45", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T06:49:45", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T07:50:24", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T07:50:24", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T08:50:50", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T08:50:50", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T09:51:16", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T09:51:16", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T10:51:52", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T10:51:52", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T11:52:18", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T11:52:18", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T12:52:44", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T12:52:44", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T13:53:12", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T13:53:12", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T14:53:39", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T14:53:39", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T15:54:05", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T15:54:05", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T16:54:37", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T16:54:37", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T17:55:03", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T17:55:03", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
+{"ts": "2026-12-01T18:55:29", "kind": "доктор-лечение", "text": "eyes поднят: llama.cpp\\llama-server.exe -m models\\vlm\\Qwen2.5-VL-3B-Instruct-Q4_K_M.gguf --mmproj models\\vlm\\mmproj-Qwen2.5-VL-3B-Instruct-Q8_0.gguf -ngl 99 -c 8192 -t 2 --temp 0.1 --host 127.0.0.1 --port 8083"}
+{"ts": "2026-12-01T18:55:29", "kind": "доктор-осмотр", "text": "мёртвые: eyes; поднято: 1"}
