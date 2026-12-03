@@ -109,6 +109,7 @@ from typing import Optional
 from core import config, context, creator_gate, daypulse, diary, eyes, feelings, hands, identity, loghygiene, progress
 from core import musing, sleep                    # внутренняя жизнь организма (23.11)
 from core import rules                            # законы дома: автор и исполнитель (№40)
+from core import doctrine_hygiene                 # КРУГ 43 (№488): чердак доктрины — уборка до ЧП
 from evolution import lessons                     # журнал уроков: ядерные правила — в каждом ходе (круг 20)
 from evolution import procedure                   # процедура до действия: чек-лист Марфы читает дом перед действием (круг 37)
 from core import notes, shopping, worklog, expenses, habits  # круг 1: быт (Ф11-Ф15)
@@ -1001,6 +1002,21 @@ class Agent:
         # только явный None, а проверки ниже — честная броня, не мёртвый
         # код: они остаются на случай, когда дом соберут иначе.
         self.doctrine = doctrine if doctrine is not None else load_doctrine()
+        # КРУГ 43 (№488) «ЧЕРДАК ДОКТРИНЫ»: ядро+доктрина не влезают в
+        # бюджет L0 (4300 минус преамбула, как в _static_system) — дом
+        # САМ выносит старейшие записи доктрины на чердак
+        # (data/doctrine_archive.txt; бэкап — до первой же записи).
+        # «Чинить руками Ильи» отменяется: доктрина — живой орган,
+        # уборка — орган дома, как гигиена журналов (Ф99). Броня
+        # (закон №10 р3): сбой уборки не роняет дом — без неё ЧП
+        # остаётся честным ValueError закона контекста.
+        try:
+            self.doctrine = doctrine_hygiene.ensure_budget(
+                self.doctrine, core_text=Agent._static_core(),
+                budget=(config.PROMPT_BUDGET_TOKENS
+                        - config.token_estimate(BrainClient.PREAMBLE)))
+        except Exception:
+            pass
 
     # ---------- быстрые команды (мозг молчит) ----------
     def _fast(self, text: str, _depth: int = 0) -> Optional[Reply]:
