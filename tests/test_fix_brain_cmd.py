@@ -46,16 +46,9 @@ def test_button_heals_poisoned_config(tmp_path, monkeypatch, capsys):
     assert '"' not in healed and "--jinja" not in healed
 
 
-def test_button_healthy_config_idempotent(tmp_path, monkeypatch, capsys):
+def test_button_healthy_config_idempotent(tmp_path, capsys):
     """Здоровая команда — не трогается: сколько угодно нажатий, вреда
-    нет (закон кнопок дома, 85_fix_ears).
-    Живой случай Z440 30.11.2026: проба KV-префикса звала НАСТОЯЩИЙ
-    llama-server.exe из дома (и честно ставила флаг) — «здорова» не
-    наступало. Проба и кэш пробы уходят в песочницу: сборка «не знает»
-    флаг, конфиг остаётся нетронутым."""
-    monkeypatch.setattr(sm, "_caps_file",
-                        lambda: tmp_path / "data" / "server_caps.json")
-    monkeypatch.setattr(sm, "_probe_cache_reuse", lambda exe: False)
+    нет (закон кнопок дома, 85_fix_ears)."""
     p = _cfg(tmp_path, brain_cmd=sm.TEMPLATE["brain_cmd"])
     rc = fb.main(["--config", str(p)])
     assert rc == 0

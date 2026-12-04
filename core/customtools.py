@@ -276,21 +276,8 @@ def names() -> list:
 # (раннер не импортирует модули дома — подмена между сканом и вызовом
 # не достаёт до политики). Аудит-хук глушит запрещённые события ДО
 # импорта инструмента; запись — только внутри data\ дома.
-#
-# ОБЕРЕГ КОДИРОВКИ (день-20, живой лог 30.11): ребёнок печатал русский
-# в трубу в КОДИРОВКЕ ЛОКАЛИ (на русской Windows — cp1251), а дом читал
-# как utf-8 с заменой — Создатель видел «��� …» вместо слов (заглушка
-# sozday_instrument отвечала «что подать на вход? дай аргумент template»
-# кракозябрами). Лекарство в доме уже знали (ARCHITECT_LOG: против
-# кракозябр — PYTHONIOENCODING), до раннера оно не доехало. Теперь
-# двойная страховка: utf-8 в env ребёнка ДО рождения + reconfigure
-# в самом раннере (как в scripts/brain_battery.py).
 _RUNNER_TEMPLATE = r'''
 import json, os, sys
-if hasattr(sys.stdout, "reconfigure"):
-    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
-if hasattr(sys.stderr, "reconfigure"):
-    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 _EV = tuple(json.loads(sys.argv[1]))
 _DATA = os.path.normcase(os.path.abspath(sys.argv[5]))
 def _guard_event(event, args):
@@ -353,9 +340,6 @@ def _runner_env() -> dict:
            if not k.startswith("PIP_")
            and not k.upper().endswith(("_PROXY", "_PROXY_"))}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
-    # труба ребёнка — utf-8 с рождения: на русской Windows локаль cp1251,
-    # и русский текст ломался ещё ДО чтения родителем (день-20)
-    env["PYTHONIOENCODING"] = "utf-8"
     return env
 
 

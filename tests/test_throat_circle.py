@@ -149,13 +149,8 @@ def test_lazy_torch_law(home):
     code = ("import sys, sensors.throat; "
             "assert 'torch' not in sys.modules, 'слуга потянул torch на "
             "импорте — закон ленивого torch нарушен'; print('чист')")
-    # encoding=utf-8: PYTHONIOENCODING=utf-8 едет в наследуемое
-    # окружение, а родитель без явной кодировки читает stdout
-    # локальной cp1251 — «чист» приходил кракозябрами
-    # (живой случай Z440 30.11.2026).
     r = subprocess.run([sys.executable, "-c", code],
-                       capture_output=True, text=True,
-                       encoding="utf-8", timeout=60,
+                       capture_output=True, text=True, timeout=60,
                        cwd=str(Path(__file__).resolve().parents[1]))
     assert r.returncode == 0 and "чист" in r.stdout
 

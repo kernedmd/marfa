@@ -58,6 +58,72 @@ def _run_metrics(run):
     }
 
 
+def collect_ticket(log_dir: Path):
+    """Прогоны батареи билетов (круг 42, №486): слепые вердикты контракта."""
+    runs = []
+    for path in sorted(log_dir.glob("ticket_battery_*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as e:
+            runs.append({"file": path.name, "broken": str(e)})
+            continue
+        meta = data.get("meta") or {}
+        runs.append({
+            "file": path.name,
+            "tag": meta.get("tag", "?"),
+            "started": meta.get("started", "?"),
+            "system_tok": meta.get("system_tok"),
+            "budget_tok": meta.get("budget_tok"),
+            "results": data.get("results") or [],
+        })
+    return runs
+
+
+def render_ticket(runs):
+    """Секция билетов: зачёты/провалы контракта + наблюдения + сами
+    билеты — материал для глаз архитектора (слепая оценка меряла
+    контракт, наблюдения и вердикты о смыслах читает архитектор)."""
+    lines = ["", "=" * 72,
+             "БАТАРЕЯ БИЛЕТОВ (круг 42): СЛЕПЫЕ ВЕРДИКТЫ КОНТРАКТА",
+             "=" * 72]
+    for run in runs:
+        lines.append("")
+        if run.get("broken"):
+            lines.append("[!] %s — битый JSON (%s), прогон не считан"
+                         % (run["file"], run["broken"]))
+            continue
+        rs = run.get("results") or []
+        passed = sum(1 for r in rs if r.get("ok"))
+        sys_s = ("%s из %s ток" % (run.get("system_tok"),
+                                    run.get("budget_tok"))) \
+            if run.get("system_tok") else "нет данных"
+        lines.append("ПРОГОН %s | файл: %s | зачёт: %d/%d | система: %s"
+                     % (run["tag"], run["file"], passed, len(rs), sys_s))
+        for r in rs:
+            verdict = "OK  " if r.get("ok") else "FAIL"
+            lines.append("")
+            lines.append("[%s] %s %s" % (r.get("id", "?"), verdict,
+                                          r.get("why", "")))
+            lines.append("  ход: %s%s"
+                         % ("[голосом] " if r.get("voice") else "",
+                            r.get("text", "?")))
+            lines.append("  ждали: %s" % r.get("expect", "?"))
+            if isinstance(r.get("decision"), dict):
+                shown = json.dumps(r["decision"], ensure_ascii=False)
+                if len(shown) > 300:
+                    shown = shown[:300] + "..."
+                lines.append("  билет: %s" % shown)
+            elif r.get("error"):
+                lines.append("  ошибка: %s" % r["error"])
+            for n in r.get("notes") or []:
+                lines.append("  наблюдение: %s" % n)
+    if runs:
+        lines.append("")
+        lines.append("Оценку наблюдений (подсказки команд дома, числа) "
+                     "делает архитектор.")
+    return "\n".join(lines)
+
+
 def render(runs):
     """Человеческий отчёт: шапка, метрики прогонов, затем все ответы."""
     lines = []
@@ -119,13 +185,18 @@ def main(argv=None):
     root = Path(argv[1]) if len(argv) > 1 else Path(".")
     log_dir = root / "logs"
     runs = collect(log_dir)
-    if not runs:
-        print("Прогонов батареи в %s нет — запускай scripts\\brain_battery.py" % log_dir)
+    tickets = collect_ticket(log_dir)
+    if not runs and not tickets:
+        print("Прогонов батареи в %s нет — запускай scripts\\87_brain_battery.bat"
+              % log_dir)
         return 1
     report = render(runs)
+    if tickets:
+        report += "\n" + render_ticket(tickets)
     out = log_dir / "battery_report.txt"
     out.write_text(report, encoding="utf-8")
-    print("Сводка: %s (%d прогон(ов))" % (out, len(runs)))
+    print("Сводка: %s (прогонов: %d, батарей билетов: %d)"
+          % (out, len(runs), len(tickets)))
     print("Пришли этот ОДИН файл архитектору в чат — больше ничего не нужно.")
     return 0
 

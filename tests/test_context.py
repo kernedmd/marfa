@@ -9,12 +9,19 @@ DOCTRINE = "Я — Марфа. Служу Илье. Правила жизни д
 
 
 def test_constants_law():
-    """0.3 + день-11 «диета»: система 5500, история 1000 ЕДЕТ ПОВЕРХ —
-    закон честен втроём: 5500 + 1000 + 768 = 7268 <= 8192 (бомба 8268
-    обезврежена: раньше история считалась «внутри» и жила сверх закона)."""
-    assert HIERARCHY_BUDGET == 5500 - 1000
-    assert config.PROMPT_BUDGET_TOKENS + config.HISTORY_BUDGET_TOKENS \
-        + config.GENERATION_BUDGET_TOKENS <= config.CONTEXT_TOKENS
+    """0.3 + день-11 «диета» + КРУГ 41 (№481) — закон честен ВШЕСТЕРОМ:
+    котёл (система+хвост) + история + слова Создателя + генерация +
+    оверхед: 4300+1500 + 1000 + 400 + 768 + 200 = 8168 <= 8192. Прежние
+    законы (втроём день-11, вчетвером К6) молчали о хвосте хода и словах
+    Создателя — худший случай 9168 держался на удаче (бомба 8268 — его
+    дедушка)."""
+    assert HIERARCHY_BUDGET == config.PROMPT_BUDGET_TOKENS \
+        - config.HISTORY_BUDGET_TOKENS
+    assert config.PROMPT_TAIL_POT_TOKENS + config.HISTORY_BUDGET_TOKENS \
+        + config.USER_TEXT_RESERVE_TOKENS + config.GENERATION_BUDGET_TOKENS \
+        + config.CHAT_OVERHEAD_TOKENS <= config.CONTEXT_TOKENS
+    # члены котла по отдельности тоже законны
+    assert config.TURN_CONTEXT_ABS_MAX_CHARS >= config.TURN_CONTEXT_MAX_CHARS
 
 
 def test_small_context_fits():

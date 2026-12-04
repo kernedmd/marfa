@@ -180,13 +180,8 @@ if ($venvOk) {
 if ($venvOk -and (Test-Path (Join-Path $script:HomeDir "tests"))) {
     Write-Host "  selftest: pytest (офлайн)..."
     Push-Location $script:HomeDir
-    #  1 аудита-5: суд запрещает дом в AppData, а %TEMP% Ч внутри AppData
-    # (живой случай Z440 30.11.2026). “естовый дом Ч test_dev у репо.
-    $env:MARFA_HOME = Join-Path $script:HomeDir "test_dev"
-    # “аймаут 1800 с: батаре€ бандла 29.11 Ч ~2181 €корей (160 с на
-    # станции); 600 с рассчитаны на батарею в 400 €корей Ч Z440 не
-    # хватит даже по пр€мой арифметике.
-    $pProbe = Invoke-ExeProbe -FilePath $script:VenvPython -Arguments "-m pytest tests/ -q" -TimeoutSec 1800
+    $env:MARFA_HOME = Join-Path $env:TEMP "marfa_selftest"
+    $pProbe = Invoke-ExeProbe -FilePath $script:VenvPython -Arguments "-m pytest tests/ -q" -TimeoutSec 600
     $pLines = @("$($pProbe.Output)" -split "`r?`n" | Where-Object { "$_".Trim() -ne "" })
     foreach ($l in $pLines) { Write-StepLog -Step $step -Message "pytest: $l" }   # полный вывод Ч в журнал (6.6)
     $selftestOk = (($pProbe.Code -eq 0) -and (-not $pProbe.TimedOut))

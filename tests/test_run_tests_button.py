@@ -61,16 +61,10 @@ def test_ps1_is_utf8_bom():
     assert raw.startswith(b"\xef\xbb\xbf"), "ps1 должен быть UTF-8 с BOM"
 
 
-def test_tests_live_in_test_dev_home():
-    """Тесты гоняются в отдельном доме — настоящий дом не трогаем.
-    К1 аудита-5 (30.11.2026, живой случай Z440): суд config.py запрещает
-    дом внутри AppData, а %TEMP% лежит в AppData — импорт дома умирал ДО
-    старта тестов (код 4, 0 тестов). Тестовый дом переехал в test_dev
-    рядом с репо: суд его признаёт (в пути нет маркеров), настоящий дом
-    не тронут — это другой дом, у него свои data/ и logs/."""
-    assert "test_dev" in _ps1()
+def test_tests_live_in_temp_home():
+    """Тесты гоняются во временном доме — настоящий дом не трогаем."""
+    assert "marfa_dev" in _ps1()
     assert "MARFA_HOME" in _ps1()
-    assert "$env:TEMP" not in _ps1()
 
 
 def test_honest_branch_when_ps1_not_arrived():

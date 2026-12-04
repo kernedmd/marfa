@@ -183,8 +183,7 @@ def test_agent_passes_history_to_brain(monkeypatch, home):
             self.got = None
 
         def ask_json(self, text, system_extra="", retries=2, history=None,
-                     max_tokens=None, on_text=None, turn_context="",
-                     sampling=None):
+                     max_tokens=None, on_text=None, turn_context=""):
             self.got = (text, history, turn_context)
             return {"answer": "ответ"}
 

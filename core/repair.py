@@ -650,11 +650,7 @@ def make_patch(path_str: str, requirement: str) -> str:
                 % (p.name, config.CODER_MAX_FILE_LINES))
     try:
         if p.is_file():
-            # Windows-прогон батареи 30.11.2026: hands читает байты
-            # честно, диск Windows хранит CRLF — и \r\n уезжал в промпт
-            # кодера и в сравнение «без изменений». Конвейер живёт в
-            # LF-нормализованном тексте (бэкап — байт-в-байт, см. ниже).
-            src = hands.read_file(p).replace("\r\n", "\n")
+            src = hands.read_file(p)
             if len(src.splitlines()) > config.CODER_MAX_FILE_LINES:
                 # В5 аудита-6: count("\n")+1 отказывал файлу ровно из 250
                 # строк с финальным переносом — лимит фактически был 249
@@ -735,14 +731,12 @@ def make_patch(path_str: str, requirement: str) -> str:
                              "не выполнено (скажи точнее, что именно менять)")
         d = _next_patch_dir()
         d.mkdir(parents=True, exist_ok=True)
-        # write_bytes: трансляция LF->CRLF на Windows расходила sha256
-        # (мета считала LF, на диске лежал CRLF) — патч «менялся сам».
-        (d / p.name).write_bytes(code.encode("utf-8"))
+        (d / p.name).write_text(code, encoding="utf-8")
         # Ф154 «ДИФФ ПАТЧА»: дифф рождается ВМЕСТЕ с патчем — «что
         # меняет патч N» отвечает фактами диффа и AST, а не пересказом
         # требования (гейт §5: истину говорит код, не LLM)
         diff_text = _build_diff(src, code, p.name)
-        _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+        _patch_diff_path(d).write_text(diff_text, encoding="utf-8")
         add_n, rem_n = _diff_stats(diff_text)
         meta = {"target": str(p), "file_name": p.name,
                 "requirement": requirement, "new_file": not bool(src),
@@ -1108,11 +1102,8 @@ def apply_patch(n: int) -> str:
         progress.stage("применяю патч №%d: бэкап → запись → тесты…" % n)
         try:
             if target.is_file():
-                # бэкап — байт-в-байт: write_text на Windows удваивал
-                # переводы строк (CRLF -> CRCRLF), и откат возвращал
-                # файл с лишними пустыми строками
-                (d / ("backup_" + target.name)).write_bytes(
-                    _read_capped(target).encode("utf-8"))
+                (d / ("backup_" + target.name)).write_text(
+                    _read_capped(target), encoding="utf-8")
             hands.write_file(target, code, _via="repair")
         except PermissionError as e:
             return "СТРАЖ не пустил: %s" % e
@@ -1341,10 +1332,8 @@ def _smoke_test(target: Path) -> tuple:
     # «красные тесты», а «файл не найден»: броня валила патч молча,
     # не запустив ни одного теста. Путь — tests\<имя>, как их видит
     # pytest из корня дома.
-    # posix-пути: лог дома и якоря видят tests/test_x.py одинаково на
-    # берегу и на Windows (str(Path(...)) на Windows даёт обратные слэши)
-    files = (["tests/" + test_file.name] if test_file.is_file()
-             else []) + ["tests/" + n for n in related]
+    files = ([str(Path("tests") / test_file.name)] if test_file.is_file()
+             else []) + [str(Path("tests") / n) for n in related]
     # Ф161 «МАСТЕРСКАЯ» (круг 26): патч в core\customtools\ проверяется
     # золотым якорем мастерской — тестом, валидирующим КАЖДЫЙ
     # инструмент-файл (форма, подъём, вызов). Красный якорь = откат:
@@ -1368,8 +1357,9 @@ def _smoke_test(target: Path) -> tuple:
             except Exception:
                 pass
             anchor = config.HOME_DIR / "tests" / "test_krug26_circle.py"
-            if anchor.is_file() and "tests/" + anchor.name not in files:
-                files.append("tests/" + anchor.name)
+            if anchor.is_file() and str(Path("tests") / anchor.name) \
+                    not in files:
+                files.append(str(Path("tests") / anchor.name))
     except Exception:
         pass
     try:
@@ -1434,11 +1424,8 @@ def self_apply(n: int) -> str:
         progress.stage("внедряю патч №%d: бэкап → запись → дым-тест…" % n)
         try:
             if target.is_file():
-                # бэкап — байт-в-байт: write_text на Windows удваивал
-                # переводы строк (CRLF -> CRCRLF), и откат возвращал
-                # файл с лишними пустыми строками
-                (d / ("backup_" + target.name)).write_bytes(
-                    _read_capped(target).encode("utf-8"))
+                (d / ("backup_" + target.name)).write_text(
+                    _read_capped(target), encoding="utf-8")
             hands.write_file(target, code, _via="repair")
         except PermissionError as e:
             return "СТРАЖ не пустил: %s" % e

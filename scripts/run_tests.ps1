@@ -10,12 +10,8 @@
 # Питон пишет в трубу по-русски, а не кракозябрами локальной кодировки.
 $env:PYTHONIOENCODING = "utf-8"
 
-# Тесты живут в отдельном доме test_dev — настоящий дом не трогаем.
-# К1 аудита-5 (суд в config.py): %TEMP% лежит внутри AppData, суд
-# признаёт такой дом «системной папкой» и роняет импорт дома ДО старта
-# тестов (живой случай Z440 30.11.2026: код 4, 0 тестов). test_dev
-# рядом с репо суд признаёт — в пути нет маркеров (windows/appdata/...).
-$env:MARFA_HOME = Join-Path $script:HomeDir "test_dev"
+# Тесты живут во временном доме — настоящий дом не трогаем.
+$env:MARFA_HOME = Join-Path $env:TEMP "marfa_dev"
 
 $logFile = Join-Path $script:LogsDir "tests_last.txt"
 
