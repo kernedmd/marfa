@@ -457,5 +457,9 @@ def test_f75_manifest_tells_brain_about_freedom():
     # что видит МОЗГ: стройный манифест (полное зеркало — «изучи себя»)
     assert "apply_patch" in identity.manifest_slim()
     assert "разреши внедрять себя" in identity.manifest_slim()
-    for cmd in ("внедри патч", "разреши внедрять себя"):
-        assert cmd in identity.manifest_slim()
+    # КРУГ 41 (№482): свобода внедрения — на ДВУХ этажах: имя команды
+    # «внедри патч» — по родству (слова о патчах приносят его в хвост
+    # хода), резолюция — статикой в законе code_patch
+    digest = identity.catalog_block("внедри патч")
+    assert "внедри патч" in identity.manifest_slim() or "внедри патч" in digest
+    assert "разреши внедрять себя" in identity.manifest_slim()

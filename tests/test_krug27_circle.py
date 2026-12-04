@@ -97,14 +97,18 @@ def _agent(brain=None):
 
 def test_f166_brain_knows_throat_words(home):
     """«проверь горло», «разбуди горло», «уложи горло» — в списке
-    быстрых команд и в стройном манифесте: на «сможешь себя
+    быстрых команд, и мозг их ВИДИТ: КРУГ 41 (№482) — два этажа:
+    статикой (ядро команд) или по родству (блок каталога в хвосте
+    хода — слова про горло приносят имена горла). На «сможешь себя
     починить?» мозг отвечает СЛОВОМ дома, а не патчем модели."""
     fast = " | ".join(identity.FAST_COMMANDS)
     for word in ("проверь горло", "разбуди горло", "уложи горло"):
         assert word in fast, "команда должна жить в FAST_COMMANDS: " + word
     slim = identity.manifest_slim()
+    digest = identity.catalog_block("проверь горло")
     for word in ("проверь горло", "разбуди горло", "уложи горло"):
-        assert word in slim, "стройный манифест несёт: " + word
+        assert word in slim or word in digest, \
+            "мозг слеп к слову горла (нет ни в статике, ни в каталоге): " + word
 
 
 def test_f166_coder_is_code_doctor(home):

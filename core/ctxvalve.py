@@ -139,30 +139,58 @@ def live_limit(max_age: int = CACHE_MAX_AGE_SEC) -> dict:
     return {"n_ctx": None, "source": "закон", "wall": "", "stale": False}
 
 
+def live_pot_tokens() -> int:
+    """ЖИВОЙ КОТЁЛ (круг 46 «ВОССОЕДИНЕНИЕ») — общий бюджет системы+хвоста
+    в токенах, глазами крана Ф185.
+
+    Номинал — закон дома PROMPT_TAIL_POT_TOKENS (система+хвост делят один
+    котёл, круг 41 №481). Живой сервер назвал контекст УЖЕ номинала
+    (старая сборка, узкий n_ctx) — котёл сжимается до живого остатка:
+    история + слова Создателя + генерация + оверхед шаблона вычитаются
+    первыми, котёл ест только то, что после них. Сервер молчит (спал,
+    кэша нет) — номинал: поведение дома не меняется молча (закон Ф185).
+    """
+    ll = live_limit()
+    if ll.get("source") == "закон":
+        # КРУГ 46: кэш пуст (процесс свежий) — спроси ЖИВОЙ сервер сам:
+        # успех ляжет в кэш на 10 минут, отказ мгновенен — номинал закона.
+        # Так НЕТ хода, который живёт на номинальном котле при живом сервере.
+        try:
+            probe()
+            ll = live_limit()
+        except Exception:
+            pass
+    n_ctx = ll.get("n_ctx")
+    pot = int(config.PROMPT_TAIL_POT_TOKENS)
+    if n_ctx and ll.get("source") == "props":
+        residue = (int(n_ctx)
+                   - int(config.HISTORY_BUDGET_TOKENS)
+                   - int(config.USER_TEXT_RESERVE_TOKENS)
+                   - int(config.GENERATION_BUDGET_TOKENS)
+                   - int(config.CHAT_OVERHEAD_TOKENS))
+        pot = min(pot, residue)
+    return max(0, pot)
+
+
 def turn_cap_chars(static_tokens: Optional[int]) -> tuple:
     """Живой потолок хвоста хода в СИМВОЛАХ — сердце №481.
 
-    Остаток = живой контекст − настоящая статика (оценка) − история
-    − генерация − оверхед шаблона, в консервативных токенах дома
-    (CHARS_PER_TOKEN_EST=2: оценка ЗАВЫШАЕТ токены — дешевле лишняя
-    обрезка люксов, чем внезапный обрез ЯДРА). Потолок никогда выше
-    закона TURN_CONTEXT_MAX_CHARS и никогда ниже MIN_TURN_CHARS.
-
-    Сервер не назвал правду (спал/старый) — потолок прежний из закона:
-    поведение дома не меняется молча (регрессий нет).
+    КРУГ 46 «ВОССОЕДИНЕНИЕ»: потолок — ИЗ КОТЛА, как у агента и
+    brain.ask_json — ОДИН закон на дом (прежде кран жил своей формулой
+    без резерва слов Создателя): котёл (производная инварианта 8192,
+    узким сервером — ещё уже, live_pot_tokens) минус настоящая статика,
+    кламп [MIN_TURN_CHARS, TURN_CONTEXT_ABS_MAX_CHARS]. Сервер молчит —
+    котёл производный (5824), ДОКАЗАН безопасным без сервера: поведение
+    меняется законом круга 46 с пометкой в якорях, а не молча (Ф185
+    жив: узкий сервер — узкий котёл, событие «мозг-узок» пишет probe()).
     Возвращает (cap_символы, живая_правда_live_limit()).
     """
     ll = live_limit()
-    n_ctx = ll.get("n_ctx")
-    if not n_ctx or ll.get("source") != "props":
-        return int(config.TURN_CONTEXT_MAX_CHARS), ll
     static = int(static_tokens) if static_tokens else 0
-    residue_tokens = (int(n_ctx) - static
-                      - int(config.HISTORY_BUDGET_TOKENS)
-                      - int(config.GENERATION_BUDGET_TOKENS)
-                      - int(config.CHAT_OVERHEAD_TOKENS))
-    chars = residue_tokens * int(config.CHARS_PER_TOKEN_EST)
-    cap = max(MIN_TURN_CHARS, min(chars, int(config.TURN_CONTEXT_MAX_CHARS)))
+    pot = live_pot_tokens()      # кран внутри: узкий сервер сузит котёл
+    chars = (pot - static) * int(config.CHARS_PER_TOKEN_EST)
+    cap = max(MIN_TURN_CHARS,
+              min(int(config.TURN_CONTEXT_ABS_MAX_CHARS), max(0, chars)))
     return cap, ll
 
 
