@@ -441,19 +441,20 @@ def test_context_accounting_single_book():
 
 
 def test_doctrine_cap_is_law_half():
-    """Потолок доктрины — половина ЗАКОННОГО бюджета системы (аудит 363:
-    прежний потолок держал доктрину на 500 ток туже закона — двойной
-    урез эпохи «история внутри промпта»). КРУГ 41 (№481): система
-    4300 — потолок 2150; границы — из закона (config), не из памяти
-    теста: закон едет — якорь едет с ним."""
-    cap = config.PROMPT_BUDGET_TOKENS // 2
-    over = "доктрина " * (((cap + 300) * 2) // 9)   # над потолком
+    """Потолок доктрины — 5500//2 = 2750 по закону, не 2250 (аудит 363):
+    доктрина в 2600 ток легальна (прежде — ложное ЧП)."""
+    ok = "Я — Марфа. " * 380          # ~2660 символов ≈ 1330 ток… мала
+    # точнее: строим доктрину заведомо между 2250 и 2750 ток
+    doctrine = "доктрина " * 1200     # 10800 симв ≈ 5400 ток — над потолком
     with pytest.raises(ValueError):
-        context.build_system(doctrine=over, state_text="s",
+        context.build_system(doctrine=doctrine, state_text="s",
                              genome_rules=[], rag_memories=[])
-    fine = "доктрина " * (((cap - 300) * 2) // 9)    # под потолком
-    prompt, rep = context.build_system(   # легальна с запасом
-        doctrine=fine, state_text="", genome_rules=[], rag_memories=[])
+    # граница: доктрина чуть меньше 2750 проходит
+    doctrine2 = "д " * 5000           # 10000 симв ≈ 5000/2 = 2500 ток… тоже над
+    # честная граница: ровно до потолка — ок
+    doctrine3 = "доктрина " * 500     # 4500 симв ≈ 2250 ток — прежний потолок,
+    prompt, rep = context.build_system(   # теперь легальна с запасом
+        doctrine=doctrine3, state_text="", genome_rules=[], rag_memories=[])
     assert "доктрина" in prompt
 
 

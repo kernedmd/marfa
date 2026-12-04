@@ -677,17 +677,14 @@ def test_history_capped_inside_client(client, srv, monkeypatch):
 
 def test_turn_context_capped_with_marker(client, srv):
     """Аудит 311: подвижный контекст — второй неучтённый член: потолок
-    с честным маркером, свежий хвост (конец блока) выживает.
-    КРУГ 41 (№481): потолок — ИЗ КОТЛА (система+хвост делят бюджет;
-    худший случай для голого клиента — ABS), не слепая база круга 36;
-    запас — на маркер и слова Создателя."""
+    с честным маркером, свежий хвост (конец блока) выживает."""
     srv.reply_content = '{"answer": "ок"}'
     ctx = "СТАРЫЙ-ГОЛОВА " + "д" * 5000 + "\nСВЕЖИЙ-ХВОСТ: батарея зелёная"
     client.ask_json("вопрос", turn_context=ctx)
     sent = srv.calls[-1]["messages"][-1]["content"]
-    # КРУГ 41: потолок хвоста — pot_chars (котёл минус живая система,
-    # для голого преамбулы это почти весь котёл), кламп в [база, ABS]
-    assert len(sent) < int(config.TURN_CONTEXT_ABS_MAX_CHARS) + 400
+    # КРУГ 40: потолок — из закона (TURN_CONTEXT_MAX_CHARS), не из
+    # памяти теста; запас — на маркер и слова Создателя
+    assert len(sent) < int(config.TURN_CONTEXT_MAX_CHARS) + 400
     assert "СВЕЖИЙ-ХВОСТ" in sent          # хвост контекста жив
     assert "обрезано" in sent              # маркер честен
 

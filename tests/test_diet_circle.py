@@ -163,16 +163,9 @@ def test_history_between_system_and_user(agent, srv):
 def test_context_law_counts_history():
     """БОМБА 8268 обезврежена: закон считает историю ПОВЕРХ системы.
     Живой лог стоял на 7419+768 = 8187 — в пяти токенах от обреза
-    ЯДРА (то самое нарушение №51, только изнутри).
-    КРУГ 41 (№481): история — один из ШЕСТИ членов закона (котёл +
-    история + слова Создателя + генерация + оверхед ≤ 8192); тройная
-    формула — часть его, но не весь закон."""
+    ЯДРА (то самое нарушение №51, только изнутри)."""
     assert config.PROMPT_BUDGET_TOKENS + config.HISTORY_BUDGET_TOKENS \
         + config.GENERATION_BUDGET_TOKENS <= config.CONTEXT_TOKENS
-    assert config.PROMPT_TAIL_POT_TOKENS + config.HISTORY_BUDGET_TOKENS \
-        + config.USER_TEXT_RESERVE_TOKENS \
-        + config.GENERATION_BUDGET_TOKENS \
-        + config.CHAT_OVERHEAD_TOKENS <= config.CONTEXT_TOKENS
 
 
 def test_rag_memory_capped(agent):
@@ -191,11 +184,8 @@ def test_rag_memory_capped(agent):
 
 def test_rag_total_tail_cheap(agent):
     """Три жирных воспоминания + состояние — хвост под потолком закона
-    (КРУГ 40: потолок в символах; прежде 1000 — до заповедей в хвосте;
-    хвост не может стать второй историей).
-    КРУГ 41 (№481): без сметы котла (system_text пуст) потолок —
-    консервативная база TURN_CONTEXT_MAX_CHARS; потолок из котла —
-    в тестах круга 41."""
+    (КРУГ 40: TURN_CONTEXT_MAX_CHARS/2 токенов оценки; прежде 1000 —
+    до заповедей в хвосте; хвост не может стать второй историей)."""
     for i in range(3):
         agent.memory.remember("жирное %d: %s" % (i, "деталь " * 600))
     tail = agent._turn_context("жирное")

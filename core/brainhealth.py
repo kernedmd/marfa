@@ -98,6 +98,13 @@ def render() -> str:
     m = _metrics(last)
     lines = ["ЗДОРОВЬЕ МОЗГА (прогон %s, тег %s, %s):"
              % (last["file"], last["tag"], last["started"])]
+    # Ф185 «КРАН» (круг 31): живой контекст сервера — та же правда, что
+    # и в «вес промпта». В броне: упавший кран не роняет карточку
+    try:
+        from core import ctxvalve as _valve
+        lines.append("  · " + _valve.truth_line())
+    except Exception:
+        pass
     lines.append("  · ответов: %d из %d, ошибок соединения: %d"
                  % (m["answered"], m["total"], m["errors"]))
     lines.append("  · пустых ответов: %d (порог §7: 0)" % m["empty"])

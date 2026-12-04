@@ -216,10 +216,7 @@ def test_what_tomorrow_variants(agent):
 # ---------- имена в каталоге ----------
 
 def test_manifest_slim_carries_new_names():
-    """КРУГ 41 (№482): имена видны мозгу на ДВУХ этажах — статикой
-    (ядро команд) или по родству (группы каталога в родственный ход)."""
-    from core.identity import manifest_slim, COMMAND_GROUPS
+    from core.identity import manifest_slim
     slim = manifest_slim()
-    group_corpus = " | ".join(n for _, names in COMMAND_GROUPS for n in names)
-    assert "что запомнила сегодня" in slim or "что запомнила сегодня" in group_corpus
-    assert "что завтра" in slim or "что завтра" in group_corpus
+    assert "что запомнила сегодня" in slim
+    assert "что завтра" in slim

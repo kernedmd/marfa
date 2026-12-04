@@ -82,11 +82,9 @@ def test_self_inspect_in_own_catalog():
 
 
 def test_personality_circle_visible_to_brain():
-    """№453: тридцать рефлексов личности (круг 24) — в каталоге, и мозг
-    их ВИДИТ: КРУГ 41 (№482) — два этажа: статикой (ядро команд) или
-    по родству (группы каталога доставляют точные имена в хвост хода,
-    когда слова Создателя о том). Мозг видит их и подсказывает
-    дословно, а не фантазирует."""
+    """№453: тридцать рефлексов личности (круг 24) — в каталоге И в
+    стройном манифесте: мозг видит их и подсказывает дословно, а не
+    фантазирует. Каждое имя проверено по живой ветке _fast."""
     corpus = " | ".join(FAST_COMMANDS)
     for name in ("чего ты не знаешь", "спроси меня о чём-нибудь",
                  "что тебе интересно", "что было впервые", "что навсегда",
@@ -97,13 +95,9 @@ def test_personality_circle_visible_to_brain():
                  "самый памятный день", "запомни навсегда"):
         assert name in corpus, "нет в каталоге: " + name
     slim = manifest_slim()
-    from core import identity
-    group_corpus = " | ".join(n for _, names in identity.COMMAND_GROUPS
-                              for n in names)
     for name in ("изучи себя", "чему ты учишься", "проверь модуль",
                  "дежавю", "вехи", "какая ты"):
-        assert name in slim or name in group_corpus, \
-            "мозг слеп к команде (нет ни в статике, ни в группах): " + name
+        assert name in slim, "стройный манифест слеп к команде: " + name
 
 
 def test_learning_command_is_real(home):
