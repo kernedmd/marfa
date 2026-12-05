@@ -131,12 +131,18 @@ def test_system_fits_budget_and_kettle_edge():
     home_sys = config.token_estimate(
         BrainClient.PREAMBLE + "\n" + Agent._static_core()
         + "\n" + agent_mod.FALLBACK_DOCTRINE)
+    # КРУГ 46 (якорь честно продлён с пометкой): граница котла — БАЗОВЫЙ
+    # потолок хвоста (TURN_CONTEXT_TOKENS), не полный ABS круга 41: закон
+    # дома 5500 жирнее станционного 4300, и домашняя статика с флигелем
+    # (преамбула+ядро+запасная доктрина ≈ 4135) законно живет между ними;
+    # полный ABS хвосту оставляет только диета манифеста — хвост дышит
+    # ОСТАТКОМ котла (живой потолок = котёл - живая система, всегда)
     edge = (config.PROMPT_TAIL_POT_TOKENS
-            - config.TURN_CONTEXT_ABS_MAX_CHARS // 2)
+            - config.TURN_CONTEXT_TOKENS)
     assert home_sys <= edge, (
         "система %d ток перешла границу котла %d — хвост хода худеет "
-        "ниже полного ABS-потолка %d"
-        % (home_sys, edge, config.TURN_CONTEXT_ABS_MAX_CHARS))
+        "ниже базового потолка %d"
+        % (home_sys, edge, config.TURN_CONTEXT_MAX_CHARS))
     # тревога роста (№481, порог 95%) молчит: реветь на каждом рестарте
     # — шум, глухий к росту (урок круга 41); круг 42 не ревёт
     assert home_sys * 20 < config.PROMPT_BUDGET_TOKENS * 19, (

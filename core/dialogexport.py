@@ -51,6 +51,21 @@ def _turns(path: Path) -> list:
         return []
 
 
+def _turn_text_printable(text: str) -> str:
+    """Текст реплики для печати — с маской тайн (Ф206, круг 46).
+
+    Закон печати: реплики, помеченные «между нами», не уезжают в
+    экспорт целиком — на месте вхождения честная маска «[между нами]",
+    не пустота (пустота лгала бы умолчанием). Броня: сбой комнаты тайн
+    не ронит печать — страховка не ломает печать (закон №10 р3).
+    """
+    try:
+        from core import secret as _secret
+        return _secret.mask_for_export(text)
+    except Exception:
+        return text
+
+
 def export() -> str:
     """«сохрани наш разговор» — свежайшая сессия → data/exports/*.md."""
     src = _latest_session()
@@ -91,7 +106,7 @@ def export() -> str:
                 note += " · %s" % meta.get("src")
             lines.append("**%s** (%s%s):" % (who, when, note))
             lines.append("")
-            lines.append(str(t.get("text") or ""))
+            lines.append(_turn_text_printable(str(t.get("text") or "")))
             lines.append("")
         target.write_text("\n".join(lines), encoding="utf-8")
         return ("разговор сохранён: %s (%d реплик%s) — лежит в data/exports/"

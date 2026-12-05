@@ -137,6 +137,7 @@ from core.memory import Memory
 from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
 from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
 from core import benchlog  # Ф187 «ЗАМЕР» (круг 31): скорость мозга живыми цифрами
+from core import chorus, insight, promise, secret, letter, riddle  # КРУГ 46 «ПРИСТРОЙКА»: флигель — шесть комнат (Ф188-Ф217)
 
 
 def _lesson(kind: str, text: str) -> None:
@@ -1663,6 +1664,120 @@ class Agent:
         # Живой прогон — кнопка 97: чат не виснет на двух минутах CPU.
         if lowq in ("замер", "замер скорости", "скорость мозга"):
             return Reply(benchlog.render_last(), "python", "bench")
+
+        # =============================================================
+        # КРУГ 46 «ПРИСТРОЙКА» — ФЛИГЕЛЬ: ШЕСТЬ КОМНАТ (Ф188–Ф217).
+        # Все — рефлексы: мозг молчит, каждая комната — из живых
+        # данных, честная пустота — с путём лечения. ХОР — голоса
+        # органов; ДОГАДКА — гипотезы с пометкой; ОБЕЩАНИЕ — слово
+        # Марфы; ТАЙНА — замок печати; ПИСЬМО — капсулы времени;
+        # УГАДАЙКА — игра из живой памяти.
+        # =============================================================
+        # --- ХОР (Ф188–Ф192): консилиум — голоса из живых данных ---
+        if lowq.startswith(("что говорит ", "что скажет ")):
+            _parts = lowq.split(" ", 3)
+            _tail = " ".join(_parts[2:]) if len(_parts) >= 3 else ""
+            _om = re.match(
+                r"(памят\w*|глаз\w*|ух\w*|горл\w*|дневник\w*)"
+                r"\s*(?:о|об|про)?\s*(.*)", _tail.strip())
+            if _om:
+                return Reply(chorus.render_organ(_om.group(1), _om.group(2)),
+                             "python", "chorus")
+        if lowq in ("консилиум", "собери консилиум") or \
+                lowq.startswith(("консилиум ", "собери консилиум ")):
+            _topic = re.sub(r"^(собери\s+)?консилиум\s*(о|об|про)?\s*",
+                            "", lowq).strip()
+            return Reply(chorus.render_consilium(_topic),
+                         "python", "chorus")
+        if lowq.startswith("кто в доме главный"):
+            _topic = re.sub(r"^кто в доме главн\w*\s*(по|за|в)?\s*", "",
+                            lowq).strip()
+            return Reply(chorus.render_who_owns(_topic),
+                         "python", "chorus")
+        if lowq in ("голоса дома", "голоса органов"):
+            return Reply(chorus.render_voices(), "python", "chorus")
+        if lowq.startswith("мнение дома"):
+            _topic = re.sub(r"^мнение дома\s*(о|об|про)?\s*", "", lowq).strip()
+            return Reply(chorus.render_opinion(_topic), "python", "chorus")
+        # --- ДОГАДКА (Ф193–Ф197): гипотезы честно помечены ---
+        if lowq in ("какая у тебя догадка", "твоя догадка", "догадка"):
+            return Reply(insight.render_guess(), "python", "insight")
+        if lowq.startswith("свяжи "):
+            _pair = re.split(r"\s+и\s+", lowq[len("свяжи "):], maxsplit=1)
+            if len(_pair) == 2:
+                return Reply(insight.render_link(_pair[0].strip(),
+                                                 _pair[1].strip()),
+                             "python", "insight")
+        if lowq.startswith("что изменилось за "):
+            _dm = re.search(r"за\s+(\d+)\s+дн", lowq)
+            return Reply(insight.render_delta(int(_dm.group(1))
+                                              if _dm else 7),
+                         "python", "insight")
+        if lowq in ("найди закономерность", "закономерность"):
+            return Reply(insight.render_pattern(), "python", "insight")
+        if lowq in ("тема недели", "какая тема недели"):
+            return Reply(insight.render_week_theme(), "python", "insight")
+        # --- ОБЕЩАНИЕ (Ф198–Ф202): слово Марфы — живой счёт ---
+        if lowq.startswith("пообещай"):
+            _ptext = re.sub(r"^пообеща\w*\s*(мне)?\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(promise.add(_ptext), "python", "promise")
+        if lowq in ("что ты обещала", "что обещала", "обещания"):
+            return Reply(promise.render_list(), "python", "promise")
+        if lowq in ("сдержала ли обещание", "сдержала ли ты обещание",
+                    "сдержала ли"):
+            return Reply(promise.render_check(), "python", "promise")
+        if lowq in ("обещание сдержано", "обещание выполнено"):
+            return Reply(promise.resolve("kept"), "python", "promise")
+        if lowq in ("обещание нарушено", "ты нарушила обещание"):
+            return Reply(promise.resolve("broken"), "python", "promise")
+        if lowq.startswith("сними обещание"):
+            return Reply(promise.release(), "python", "promise")
+        if lowq in ("сколько обещаний", "сколько обещаний живо"):
+            return Reply(promise.render_count(), "python", "promise")
+        # --- ТАЙНА (Ф203–Ф207): «между нами» — замок печати ---
+        if lowq.startswith(("это между нами", "это тайна")):
+            _stext = re.sub(r"^это (?:между нами|тайна)\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(secret.mark(_stext), "python", "secret")
+        if lowq in ("что между нами", "между нами"):
+            return Reply(secret.render_list(), "python", "secret")
+        if lowq.startswith("это уже не тайна"):
+            _stext = re.sub(r"^это уже не тайна\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(secret.release(_stext), "python", "secret")
+        if lowq in ("какие тайны ты хранишь", "какие тайны",
+                    "сколько тайн"):
+            return Reply(secret.render_count(), "python", "secret")
+        # --- ПИСЬМО (Ф208–Ф212): капсулы времени ---
+        if lowq in ("напиши письмо в завтра", "письмо в завтра"):
+            return Reply(letter.write(1), "python", "letter")
+        _lm = re.match(r"^напиши письмо (?:мне )?через (\d+) дн", lowq)
+        if _lm:
+            return Reply(letter.write(int(_lm.group(1))), "python", "letter")
+        if lowq in ("напиши письмо себе", "письмо себе"):
+            return Reply(letter.write(7, to="self"), "python", "letter")
+        if lowq in ("есть ли письма мне", "какие письма",
+                    "что с письмами"):
+            return Reply(letter.render_list(), "python", "letter")
+        if lowq in ("прочитай письмо", "прочитай письма"):
+            return Reply(letter.read_due(), "python", "letter")
+        if lowq in ("когда письмо придёт", "когда письмо придет"):
+            return Reply(letter.render_next_due(), "python", "letter")
+        # --- УГАДАЙКА (Ф213–Ф217): игра из живой памяти ---
+        if lowq in ("загадай", "загадай загадку", "загадай что-нибудь"):
+            return Reply(riddle.start(), "python", "riddle")
+        if lowq == "подсказка" or lowq.startswith("подсказка "):
+            return Reply(riddle.hint(), "python", "riddle")
+        if lowq == "сдаюсь" or lowq.startswith("сдаюсь "):
+            return Reply(riddle.give_up(), "python", "riddle")
+        if lowq in ("счёт угадаек", "счет угадаек", "счёт игры"):
+            return Reply(riddle.render_score(), "python", "riddle")
+        if lowq.startswith("это ") and riddle.has_live():
+            # догадка — ТОЛЬКО при живой загадке; обычная речь
+            # («это хорошо!») живёт своей жизнью и мимо игры
+            return Reply(riddle.guess(t[4:].strip()), "python", "riddle")
+
         m = answercache.parse(t)
         if m and m[0] == "forget":
             return Reply(answercache.forget_all(), "python", "answercache")
