@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 """core/memory.py — ПАМЯТЬ МАРФЫ (ТЗ 3.4, ADR-006).
-
 ChromaDB, а если она не поднялась (нет пакета/сбой) — ПРОЗРАЧНЫЙ JSON-фоллбэк.
 Агент не обязан знать, на каком бэкенде работает: интерфейс один.
-
 Операции: remember / recall / forget. Сверх ТЗ на каркас: дедуп (тот же текст
 обновляет запись, а не плодит копии), TTL (забывается по сроку), связи (граф).
 """
@@ -16,13 +14,11 @@ import time
 import uuid
 import re
 import math
-
-from core import config   # FIX 2026-11-18: config.DATA_DIR использовался без импорта
+from core import config
 
 
 def _clean_metadata(md):
     """Готовит метаданные для ChromaDB add/upsert: убирает None и пустые списки.
-
     Пустая метадата — {} (не None): metadatas=[None] разные версии ChromaDB
     трактуют по-разному (H10 аудита 22.11) — предсказуемость важнее."""
     if not md:
@@ -47,7 +43,7 @@ def _clean_metadata(md):
 
 def _norm(text: str) -> str:
     """Нормализация для дедупа: нижний регистр, без пунктуации и лишних пробелов."""
-    return re.sub(r"\s+", " ", re.sub(r"[^\wа-яё\s]", " ", text.lower(), flags=re.UNICODE)).strip()
+    return re.sub(r"\s+", " ", re.sub(r"[^\wа-яё\s]", "", text.lower(), flags=re.UNICODE)).strip()
 
 
 def _tokens(text: str) -> set[str]:
@@ -88,15 +84,16 @@ def _ts(v, default=None) -> Optional[float]:
 # ---------------------------------------------------------------
 # Бэкенды
 # ---------------------------------------------------------------
+
 class JsonBackend:
     """JSON-фоллбэк (ADR-006): один файл data/memory/memory.json. Ноль зависимостей."""
-
+    
     def __init__(self, path: Path) -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         if not self.path.exists():
             self.path.write_text("[]", encoding="utf-8")
-
+    
     def _load(self) -> list[dict]:
         """Битый файл не убивает память (H2 аудита): нечитаемое — [],
         битый JSON откладывается рядом с меткой времени (.broken-<ts>) —
@@ -116,20 +113,20 @@ class JsonBackend:
         if not isinstance(data, list):
             return []
         return [r for r in data if isinstance(r, dict)]
-
+    
     def _save(self, items: list[dict]) -> None:
         tmp = self.path.with_suffix(".tmp")
         tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
         tmp.replace(self.path)  # атомарно: цельный файл или старый
-
+    
     def add(self, rec: dict) -> None:
         items = self._load()
         items.append(rec)
         self._save(items)
-
+    
     def all_records(self) -> list[dict]:
         return self._load()
-
+    
     def update(self, rec_id: str, patch: dict) -> bool:
         items = self._load()
         for rec in items:
@@ -138,7 +135,7 @@ class JsonBackend:
                 self._save(items)
                 return True
         return False
-
+    
     def delete(self, rec_id: str) -> bool:
         items = self._load()
         rest = [r for r in items if r["id"] != rec_id]
@@ -146,7 +143,7 @@ class JsonBackend:
             return False
         self._save(rest)
         return True
-
+    
     def find_by_norm(self, norm: str) -> Optional[dict]:
         """Дедуп без полного перебора чужих путей: точное совпадение norm.
         Старые записи без norm (до v4) — досчитываем на лету (M8 аудита)."""
@@ -157,7 +154,7 @@ class JsonBackend:
                     and _norm(rec["text"]) == norm:
                 return rec
         return None
-
+    
     def get_by_ids(self, ids: list[str]) -> list[dict]:
         wanted = set(ids)
         return [r for r in self._load() if r["id"] in wanted]
@@ -165,13 +162,12 @@ class JsonBackend:
 
 class ChromaBackend:
     """ChromaDB (основной путь на Z440, где пакет установлен)."""
-
+    
     def __init__(self, path: Path, collection: str = "marfa") -> None:
         import chromadb  # ленивый импорт: на машине без пакета уходим в фоллбэк
-
         self.client = chromadb.PersistentClient(path=str(path))
         self.col = self.client.get_or_create_collection(collection)
-
+    
     @staticmethod
     def _rows_to_records(got) -> list[dict]:
         out = []
@@ -181,23 +177,23 @@ class ChromaBackend:
         for i, doc, meta in zip(ids, docs, metas):
             out.append({"id": i, "text": doc, **(meta or {})})
         return out
-
+    
     def add(self, rec: dict) -> None:
         # K4 аудита: links больше НЕ выкидывается из метаданных —
         # remember(links=...) молча терял связи, а link() их не находил
         self.col.add(ids=[rec["id"]], documents=[rec["text"]],
                      metadatas=[_clean_metadata({k: v for k, v in rec.items()
                                                  if k not in ("id", "text")})])
-
+    
     def all_records(self) -> list[dict]:
         return self._rows_to_records(self.col.get())
-
+    
     def get_by_ids(self, ids: list[str]) -> list[dict]:
         """Точечный запрос — без полного скана коллекции (H1 аудита)."""
         if not ids:
             return []
         return self._rows_to_records(self.col.get(ids=ids))
-
+    
     def find_by_norm(self, norm: str) -> Optional[dict]:
         """Точный дедуп через where-фильтр по norm — без полного скана
         на каждый remember (H1). Старые записи без norm — досчёт (M8)."""
@@ -209,7 +205,7 @@ class ChromaBackend:
                     and _norm(rec["text"]) == norm:
                 return rec
         return None
-
+    
     def update(self, rec_id: str, patch: dict) -> bool:
         if not self.get_by_ids([rec_id]):
             return False
@@ -218,7 +214,7 @@ class ChromaBackend:
         self.col.update(ids=[rec_id], documents=docs,
                         metadatas=[_clean_metadata(patch)])
         return True
-
+    
     def delete(self, rec_id: str) -> bool:
         self.col.delete(ids=[rec_id])
         return True
@@ -227,12 +223,13 @@ class ChromaBackend:
 # ---------------------------------------------------------------
 # Память
 # ---------------------------------------------------------------
-_fallback_lesson_done = False     # M13: урок фоллбэка — раз за процесс, не спамим
+
+_fallback_lesson_done = False  # M13: урок фоллбэка — раз за процесс, не спамим
 
 
 class Memory:
     """remember/recall/forget. Дедуп: тот же текст → обновление. TTL: expire_at."""
-
+    
     def __init__(self, data_dir: Optional[Path] = None, ttl_hours: float = 24 * 30) -> None:
         data_dir = Path(data_dir) if data_dir else None
         self.backend = None
@@ -257,32 +254,32 @@ class Memory:
                 except Exception:
                     pass
         self.ttl_hours = ttl_hours
-
+    
     # ---------- внутреннее ----------
+    
     def _records(self) -> list[dict]:
         return self.backend.all_records() if self.backend else self.fallback.all_records()
-
+    
     def _backend(self):
         """Активный бэкенд (chroma или JSON-фоллбэк)."""
         return self.backend or self.fallback
-
+    
     def _now(self) -> float:
         return time.time()
-
+    
     def _alive(self, rec: dict) -> bool:
         # K5 аудита: expire_at может прийти строкой (импорт/ручная правка) —
         # str > float кидал TypeError и ронял recall целиком
         exp = _ts(rec.get("expire_at"))
         return exp is None or exp > self._now()
-
+    
     def count(self) -> int:
         """Живых (не истёкших) записей. Для самопознания («изучи себя»)
         и статуса: цифра настоящая, из любого бэкенда — chroma или JSON."""
         return sum(1 for rec in self._records() if self._alive(rec))
-
+    
     def recent(self, since_ts: float, limit: int = 5) -> list[dict]:
         """Живые записи, созданные ПОСЛЕ since_ts (Ф4 «что нового»).
-
         Свежие — сверху (created_at по убыванию). Битые created_at —
         мимо: дайджест строится из честных дат, а не из мусора."""
         out = []
@@ -294,8 +291,9 @@ class Memory:
                 out.append(rec)
         out.sort(key=lambda r: _ts(r.get("created_at")) or 0.0, reverse=True)
         return out[:limit]
-
+    
     # ---------- API ----------
+    
     def remember(self, text: str, tags: Optional[list[str]] = None,
                  importance: float = 1.0, ttl_hours: Optional[float] = None,
                  links: Optional[list[str]] = None) -> dict:
@@ -306,7 +304,6 @@ class Memory:
         norm = _norm(text)
         now = self._now()
         expire = now + (ttl_hours if ttl_hours is not None else self.ttl_hours) * 3600
-
         # Дедуп — ТОЧНЫЙ поиск по norm (H1 аудита: без полного скана
         # коллекции на каждый remember; M8: старые записи без norm
         # находятся досчётом внутри find_by_norm)
@@ -320,7 +317,6 @@ class Memory:
             self._backend().update(dup["id"], patch)
             dup.update(patch)
             return dup
-
         rec = {
             "id": uuid.uuid4().hex[:12],
             "text": text,
@@ -338,7 +334,7 @@ class Memory:
         else:
             self.fallback.add(rec)
         return rec
-
+    
     def recall(self, query: str, top_k: int = 5) -> list[dict]:
         """Вспомнить: релевантность = косинус токенов + вес важности + свежесть."""
         q = _tokens(query)
@@ -360,7 +356,7 @@ class Memory:
             rec["score"] = round(score, 4)
             out.append(rec)
         return out
-
+    
     def forget(self, rec_id: str) -> bool:
         """Забыть по id. Чужой id — False, не исключение."""
         if self.backend:
@@ -369,7 +365,7 @@ class Memory:
                 return False
             return self.backend.delete(rec_id)
         return self.fallback.delete(rec_id)
-
+    
     def forget_expired(self) -> int:
         """Сборка мусора: удалить просроченные. Возвращает количество."""
         gone = 0
@@ -378,13 +374,12 @@ class Memory:
                 self.forget(rec["id"])
                 gone += 1
         return gone
-
+    
     # ---------- №7: сжатие памяти (механическое, гейт §5 — без LLM) ----------
-
+    
     def compress_old(self, days: int = 7, min_group: int = 5,
                      now: Optional[float] = None) -> dict:
         """Старые воспоминания — уплотнить в выжимки по дням.
-
         Честная механика (доктрина §5: до вердикта батареи больной мозг
         не переписывает память): выжимка — первые фразы, ничего не
         выдумывается. Не трогаем: важное (importance >= 4), библиотеку,
@@ -409,7 +404,6 @@ class Memory:
                 continue
             day = dt.datetime.fromtimestamp(created).strftime("%d.%m.%Y")
             by_day.setdefault(day, []).append(rec)
-
         stats = {"compressed": 0, "digests": 0, "days": []}
         # дни — по датам, не по строкам («01.02» < «31.01» лексикографически)
         for day, recs in sorted(by_day.items(),
@@ -430,10 +424,9 @@ class Memory:
             stats["digests"] += 1
             stats["days"].append(day)
         return stats
-
+    
     def link(self, id_a: str, id_b: str) -> bool:
         """Граф связей: двусторонняя ссылка между воспоминаниями.
-
         M3 аудита: один проход по записям — раньше было три полных скана
         плюс два повторных (на 10 000 записей — заметные секунды)."""
         recs = {r["id"]: r for r in self._records()}

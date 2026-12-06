@@ -510,7 +510,7 @@ def _nudge_empty_for(raw: str) -> str:
     elif "null" in ev:
         why = ("В прошлой попытке поле \"answer\" было null — null не "
                "доходит до Создателя. ")
-    elif '""' in ev or "«»" in ev:
+    elif '""' in ev or"«»" in ev:
         why = ("В прошлой попытке поле \"answer\" было пустой строкой — "
                "пустота до Создателя не доходит. ")
     else:
@@ -980,8 +980,7 @@ def _house_state() -> str:
         _lesson("сенсор-упал", "пульс: %s: %s" % (type(e).__name__, e))
     return (
         "Состояние дома на " + clock +
-        " (время и дата — отсюда, своих часов у тебя нет, не выдумывай): "
-        "мозг " + config.BRAIN_MODEL_NAME + " на " + config.BRAIN_URL +
+        " (время и дата — отсюда, своих часов у тебя нет, не выдумывай): ""мозг" + config.BRAIN_MODEL_NAME + " на " + config.BRAIN_URL +
         ", панель " + str(config.PORT_WEB) +
         ", контекст " + str(config.CONTEXT_TOKENS) +
         ", квант " + config.DEFAULT_QUANT +
@@ -1051,7 +1050,7 @@ class Agent:
         lowq = low.strip("?.!…,;: «»\"'“”‘’ ")
 
         if lowq in ("время", "который час", "сколько времени"):
-            return Reply("Сейчас " + time.strftime("%H:%M:%S") +
+            return Reply("Сейчас" + time.strftime("%H:%M:%S") +
                          ", " + time.strftime("%d.%m.%Y"), "python", "time")
         # Раунд 3, №11: «статус» — вся команда или «статус дома», не
         # «статус домашнего сервера» (тот — вопрос мозгу)
@@ -1062,7 +1061,7 @@ class Agent:
             # РАУНД 4 №17: «скобки?» — это просьба о подсказке, а не
             # проверка скобок в знаке вопроса (раньше отвечало «баланс ОК»)
             if (not target or not target.strip("?.!…,;: ")
-                    or target.lower() == "скобки"):
+                    or target.lower() =="скобки"):
                 # Раунд 3, №14: без текста — подсказка, а не проверка
                 # скобок в самом слове «скобки»
                 return Reply("а что проверить? пришли текст: «скобки <текст>»",
@@ -1088,10 +1087,10 @@ class Agent:
             if not payload or not payload.strip("?.!…,;: "):
                 # №18: пустой приказ — подсказка, а не молчаливый мозг.
                 # КРУГ 33 (аудит И., В1): «помни!»/«помни?» — вежливость/
-                # вопрос без содержимого, не память "!".
+                # вопрос без содержимого, не память"!".
                 return Reply("что запомнить?", "python", "remember")
             self.memory.remember(payload)
-            return Reply("запомнила: " + payload, "python", "remember")
+            return Reply("запомнила: " + payload,"python", "remember")
         # Ф52 «СМЫСЛОВАЯ ПАМЯТЬ» (день-9): «вспомни по смыслу X» / «по
         # смыслу X» — стоит ДО дословного «вспомни»: смысловой орган
         # главный в этой фразе (сухой режим — орган сам скажет про кнопку 93)
@@ -1133,7 +1132,7 @@ class Agent:
                 return Reply("что записать? скажи «запиши в память: <текст>»",
                              "python", "remember")
             self.memory.remember(payload)
-            return Reply("записала в память: " + payload, "python", "remember")
+            return Reply("записала в память: " + payload,"python", "remember")
         # ДОМ №40 «ПРАВИЛА ДОМА» (23.11, ночь — хвост коучинга Создателя):
         # Илья диктовал законы торможения в живом разговоре, а на вопрос
         # «кто применяет правило — ты или я?» Марфа ответила «ui_action».
@@ -1185,7 +1184,7 @@ class Agent:
                 text = diary.Diary().build_day(
                     brain=self.brain if hasattr(self.brain, "chat") else None)
             except Exception as e:
-                return Reply("дневник не собрался: " + str(e), "python", "diary")
+                return Reply("дневник не собрался: " + str(e),"python", "diary")
             return Reply("Вот дневник за сегодня:\n\n" + text, "python", "diary")
         # Гейт §5, рефлексия: Марфа читает свои дневники и думает.
         # Без резолюции честно говорит, чем включается.
@@ -1212,8 +1211,7 @@ class Agent:
                 thought = d.reflect(
                     brain=self.brain if hasattr(self.brain, "chat") else None)
             except Exception as e:
-                return Reply("рефлексия не собралась: " + str(e),
-                             "python", "reflection")
+                return Reply("рефлексия не собралась: " + str(e),"python", "reflection")
             if thought is None:
                 return Reply("мозг молчал — думать не стала, выдумывать "
                              "не буду. Мысли копятся в data\\diary\\reflections.md",
@@ -1226,8 +1224,7 @@ class Agent:
             try:
                 report = _backup.create_backup()
             except Exception as e:
-                return Reply("бэкап не собрался: " + str(e),
-                             "python", "backup")
+                return Reply("бэкап не собрался: " + str(e),"python", "backup")
             return Reply(_backup.render(report), "python", "backup")
         # №25 uptime + СОН (23.11): «сколько ты не спала» — правда
         # организма; ночей ещё не было — честный откат на uptime
@@ -1721,7 +1718,7 @@ class Agent:
             return Reply(sleep.morning_text(dream=dream), "python", "sleep")
         # СОН: честный статус прямо сейчас
         if lowq in ("ты спишь", "ты не спишь"):
-            return Reply(sleep.status_text() or "не сплю — день на дворе",
+            return Reply(sleep.status_text() or"не сплю — день на дворе",
                          "python", "sleep")
         # МЫСЛИ: последний сон — «что тебе снилось»
         # Ф170 (круг 27, живой лог дня-16): «ЧТо тебе сегодня снилось?» —
@@ -1743,7 +1740,7 @@ class Agent:
             if text:
                 return Reply("Вот о чём подумала:\n\n" + text,
                              "python", "musing")
-            return Reply("не подумалось: " + status, "python", "musing")
+            return Reply("не подумалось: " + status,"python", "musing")
         # №21 доктор: осмотр дома текстом — без мозга и без лечения.
         # Лечение — у кнопки 84 (с подтверждением) и автодоктора
         # (слуга, мёртвый два осмотра подряд, поднимается сам).
@@ -2038,7 +2035,7 @@ class Agent:
         # v2 (22.11): «что ты видишь» — тоже команда — так спрашивает
         # Создатель, и ответ должен прийти сразу, а не «дай команду посмотри».
         if (lowq in ("что на экране", "опиши экран") or lowq == "посмотри"
-                or low.startswith("посмотри ") or low.startswith("посмотри,")
+                or low.startswith("посмотри") or low.startswith("посмотри,")
                 or low.startswith("что ты видишь") or low.startswith("что видишь")):
             return Reply(eyes.describe_text(), "python", "eyes")
         # №3 «что изменилось» (роадмап 30): пиксельная сверка с последним
@@ -2077,15 +2074,13 @@ class Agent:
             try:
                 raw = _hands.clipboard_read_raw()
             except Exception as e:
-                return Reply("буфер не отдался: " + str(e),
-                             "python", "clipboard_remember")
+                return Reply("буфер не отдался: " + str(e),"python", "clipboard_remember")
             if not raw.strip():
                 return Reply("буфер пуст — запоминать нечего",
                              "python", "clipboard_remember")
             self.memory.remember(raw)
             preview = raw if len(raw) <= 120 else raw[:117] + "…"
-            return Reply("запомнила из буфера: " + preview,
-                         "python", "clipboard_remember")
+            return Reply("запомнила из буфера: " + preview,"python", "clipboard_remember")
         # КРУГ 24, Ф128 «ВЕЧНАЯ ПАМЯТЬ»: «запомни навсегда: X» — стоит
         # ВЫШЕ общего «запомни» (закон дома: точное над жадным, урок
         # раунда 3): иначе «навсегда» уезжало бы в payload обычной
@@ -2107,7 +2102,7 @@ class Agent:
                 return Reply("что запомнить? скажи «запомни: <текст>»",
                              "python", "remember")
             self.memory.remember(payload)
-            return Reply("запомнила: " + payload, "python", "remember")
+            return Reply("запомнила: " + payload,"python", "remember")
         # №6 «глаза как контекст мозга» (Г-3): резолюция Создателя —
         # как моторика и живой язык, одной фразой. Мозг начинает
         # видеть экран через строку состояния (кэш TTL 5 мин)
@@ -2137,17 +2132,15 @@ class Agent:
             from core import hands as _hands
             lines, note = _eyes.read_texts_list()
             if not lines:
-                return Reply(note or "глаза не прочитали ни одной надписи",
+                return Reply(note or"глаза не прочитали ни одной надписи",
                              "python", "screen_to_clipboard")
             try:
                 return Reply(_hands.clipboard_write_lines(lines),
                              "python", "screen_to_clipboard")
             except PermissionError as e:
-                return Reply("СТРАЖ отказал: " + str(e),
-                             "python", "screen_to_clipboard")
+                return Reply("СТРАЖ отказал: " + str(e),"python", "screen_to_clipboard")
             except Exception as e:
-                return Reply("в буфер не получилось: " + str(e),
-                             "python", "screen_to_clipboard")
+                return Reply("в буфер не получилось: " + str(e),"python", "screen_to_clipboard")
         # №18 «запиши в буфер» (роадмап 30 + закрытие Р-4): текст в
         # clipboard — только по прямой команде; кириллица теперь
         # печатается руками ИМЕННО через буфер и ctrl+v.
@@ -2165,11 +2158,9 @@ class Agent:
                 return Reply(_hands.clipboard_write(payload),
                              "python", "clipboard")
             except PermissionError as e:
-                return Reply("СТРАЖ отказал: " + str(e),
-                             "python", "clipboard")
+                return Reply("СТРАЖ отказал: " + str(e),"python", "clipboard")
             except Exception as e:
-                return Reply("буфер не принял: " + str(e) +
-                             " — скажи «проверь модуль pyperclip», аптечка "
+                return Reply("буфер не принял: " + str(e) +" — скажи «проверь модуль pyperclip», аптечка "
                              "поставит сама", "python", "clipboard")
         # ГОЛОС (день-10, Ф56–Ф59): Марфа заговаривает — Windows SAPI
         # через PowerShell с EncodedCommand (закон дня-8 в новом
@@ -2328,8 +2319,7 @@ class Agent:
             try:
                 return Reply(_hands.clipboard_read(), "python", "clipboard")
             except Exception as e:
-                return Reply("буфер не отдался: " + str(e),
-                             "python", "clipboard")
+                return Reply("буфер не отдался: " + str(e),"python", "clipboard")
         if lowq in ("проверь буфер", "проверка буфера"):
             from core import hands as _hands
             return Reply(_hands.clipboard_selftest(),
@@ -2577,12 +2567,10 @@ class Agent:
         # на месте, не молчаливый уход в мозг (№18-урок)
         if re.match(r"^(?:создай|сделай|построй)\s+инструмент\b", low):
             return Reply(
-                "какой инструмент? Формат: «создай инструмент <имя>: "
-                "<что делает>», например: «создай инструмент translate: "
-                "переводит текст на английский». Живые — «инструменты»",
+                "какой инструмент? Формат: «создай инструмент <имя>: ""<что делает>», например: «создай инструмент translate: ""переводит текст на английский». Живые — «инструменты»",
                 "python", "tool_forge")
         # РАУНД 4 №7: граница слова («почините» — не приказ кодеру с
-        if re.match(r"^почини(?![а-яё])", low) or low.startswith("ремонт "):
+        if re.match(r"^почини(?![а-яё])", low) or low.startswith("ремонт"):
             rest = t[len("почини"):] if low.startswith("почини") \
                 else t[len("ремонт"):]
             rest = rest.strip().lstrip(",;:! ")
@@ -2590,20 +2578,18 @@ class Agent:
             # а не шпаргалка инструмента).
             if not rest:
                 return Reply(
-                    "Что починить? Назови файл и что сделать: "
-                    "«почини <файл>: <что сделать>»",
+                    "Что починить? Назови файл и что сделать: ""«почини <файл>: <что сделать>»",
                     "python", "repair")
             # РАУНД 4 №7: вопрос без разделителя — вопрос, а не файл
             if (rest.rstrip().endswith("?")
-                    and ":" not in rest and " — " not in rest):
+                    and ": " not in rest and" — " not in rest):
                 return Reply(
-                    "Что починить? Назови файл и что сделать: "
-                    "«почини <файл>: <что сделать>»",
+                    "Что починить? Назови файл и что сделать: ""«почини <файл>: <что сделать>»",
                     "python", "repair")
             # «почини <файл>: <что сделать>»; двоеточие диска (C:\...) —
             # не разделитель
-            idx = rest.find(":")
-            if idx == 1 and len(rest) > 2 and rest[2:3] in "\\/":
+            idx = rest.find(": ")
+            if idx == 1 and len(rest) > 2 and rest[2:3] in"\\/":
                 idx = rest.find(":", 3)
             if idx < 0:
                 idx = rest.find(" — ")
@@ -2620,8 +2606,7 @@ class Agent:
             if _is_template(req):
                 return Reply(
                     "«%s» — это шаблон моего совета, а не требование. "
-                    "Скажи своими словами, ЧТО именно исправить: "
-                    "«почини %s: поправь подсказку — пусть объясняет "
+                    "Скажи своими словами, ЧТО именно исправить: ""«почини %s: поправь подсказку — пусть объясняет "
                     "формат входа»"
                     % (req.strip(), path_part.strip()),
                     "python", "repair")
@@ -2671,17 +2656,15 @@ class Agent:
             d = _journal.digest(days=7)
             if d:
                 top = list(d.items())[:8]
-                parts.append("за неделю: " +
-                             "; ".join("%s ×%d" % (k, n) for k, n in top))
+                parts.append("за неделю: " +"; ".join("%s ×%d" % (k, n) for k, n in top))
             else:
                 parts.append("за неделю — тишина: дом не ошибался (или "
                              "ошибки не дошли до журнала)")
             _pend = lessons.pending_proposals()
             if _pend:
-                parts.append("предложения Создателю (%d):" % len(_pend))
+                parts.append("предложения Создателю (%d): " % len(_pend))
                 for p in _pend[:5]:
-                    parts.append(
-                        "  • %s ×%d за сутки — если хочешь законом, скажи "
+                    parts.append("  • %s ×%d за сутки — если хочешь законом, скажи "
                         "«запиши правило: <твой текст>»"
                         % (p.get("kind"), p.get("count")))
             elif not _fresh:
@@ -3243,7 +3226,7 @@ class Agent:
                     if plan["verb"] in ("empty", "unknown"):
                         _lesson("руки-не-по-формату",
                                 "мозг поручил: %r" % task[:120])
-                        shown = task.strip(",;:.! ") or "(пустое задание)"
+                        shown = task.strip(",;:.! ") or"(пустое задание)"
                         return Reply(
                             "Я сформулировала задание рукам не по их "
                             "формату («%s») — они его не поняли, и это "
@@ -3277,8 +3260,7 @@ class Agent:
                     # живое лекарство
                     return Reply(
                         "Я позвала кодера, но не назвала ему файл и что "
-                        "сделать — это мой промах, не твой. Скажи проще: "
-                        "«почини <файл>: <что сделать>» — позову правильно. "
+                        "сделать — это мой промах, не твой. Скажи проще: ""«почини <файл>: <что сделать>» — позову правильно. "
                         "Если хочешь починить ГОЛОС или горло — это "
                         "лечится словом: «разбуди горло»",
                         "brain", "code_patch")
@@ -3374,26 +3356,25 @@ class Agent:
             # инструмент: listen» четыре раза, а путь к мастерской
             # («создай инструмент <имя>: <что делает>») мозг Создателю
             # не назвал. Меню теперь само ведёт в мастерскую.
-            return Reply("неизвестный инструмент: " + tool +
-                         ". Мои инструменты (только эти имена): " +
+            return Reply("неизвестный инструмент: " + tool +". Мои инструменты (только эти имена): " +
                          # КРУГ 40 (№457): speak теперь живёт в TOOLS —
-                         # ручная дописка ", speak" умерла (источник один)
+                         # ручная дописка", speak" умерла (источник один)
                          identity.tool_names() + _extra +
                          " — позови существующий. Этого инструмента нет, "
                          "но дом умеет НАРАЩИВАТЬ руку: попроси Создателя "
-                         "сказать «создай инструмент " + (tool or "<имя>") +
+                         "сказать «создай инструмент " + (tool or"<имя>") +
                          ": <что делает>» — мастерская напишет (Ф161)",
                          "brain", tool or None)
         except PermissionError as e:
             _lesson("страж-отказ", "%s: %s" % (tool, e))
-            return Reply("СТРАЖ отказал: " + str(e), "brain", tool or None)
+            return Reply("СТРАЖ отказал: " + str(e),"brain", tool or None)
         except Exception as e:
             # Броня инструментов (K3/M1 аудита): ANY-краш руки не должен
             # долетать до панели 500-й — Создатель видит честный отказ,
             # урок летит архитектору
             _lesson("инструмент-упал", "%s: %s: %s" % (tool, type(e).__name__, e))
             return Reply("инструмент %s споткнулся: %s — расскажи архитектору"
-                         % (tool or "?", e), "brain", tool or None)
+                         % (tool or"?", e), "brain", tool or None)
 
     # ---------- Ф160: источник реплики — голос или клавиатура ----------
 
@@ -3404,7 +3385,7 @@ class Agent:
         try:
             ts = dt.datetime.strptime(str(ts_str), "%d.%m %H:%M")
         except ValueError:
-            return str(ts_str or "когда-то")
+            return str(ts_str or"когда-то")
         now = dt.datetime.now()
         ts = ts.replace(year=now.year)
         if ts > now + dt.timedelta(days=1):
@@ -3454,8 +3435,7 @@ class Agent:
         ЭТОЙ фразы: ход знает, откуда пришёл (handle(voice=…) — мост
         ушей), данные знают, что было голосом."""
         if getattr(self, "_turn_voice", False):
-            return ("да — я услышала эту фразу голосом, прямо сейчас: "
-                    "«%s»" % (getattr(self, "_turn_text", "") or "").strip())
+            return ("да — я услышала эту фразу голосом, прямо сейчас: ""«%s»" % (getattr(self, "_turn_text", "") or "").strip())
         got = self._last_spoken()
         if not got:
             return ("нет — это вы напечатали в чат; голосом вы мне пока "
@@ -3718,8 +3698,7 @@ class Agent:
                 # старта отвергнута) — лечение другое, и оно в подсказке.
                 note = ""
                 if "timed out" in str(e).lower():
-                    note = (" — думал дольше %d сек и не успел. Это не поломка: "
-                            "мозг честно работает, просто медленно. Спроси "
+                    note = (" — думал дольше %d сек и не успел. Это не поломка: ""мозг честно работает, просто медленно. Спроси "
                             "покороче или повтори через минуту"
                             % config.BRAIN_TIMEOUT_SEC)
                 elif is_refusal(str(e)):
@@ -3739,8 +3718,7 @@ class Agent:
                         + ", ".join(_plain[:6])
                         + "… скажи «что ты можешь без мозга» — покажу "
                           "витрину целиком.")
-                return Reply("мозг недоступен: " + str(e) + note + duty,
-                             "fallback", None)
+                return Reply("мозг недоступен: " + str(e) + note + duty,"fallback", None)
             # РАУНД 4 №10: decision не-словарём (None, список, строка)
             # уезжал в чат сырым str(decision) — Создатель видел «None».
             # Брак формата лечится как пустота: укол, потом честный сбой.
@@ -3871,7 +3849,7 @@ class Agent:
             # (null? пустые кавычки? чужой ключ?) не отходя от чата
             raw_ev = (getattr(self.brain, "last_raw", "") or "").strip()
             ev = (" Вот что мозг прислал в последней попытке: "
-                  + raw_ev[:160]) if raw_ev else ""
+                  + raw_ev[:160]) if raw_ev else""
             return Reply("мозг вернулся с пустым ответом дважды — это сбой, "
                          "а не пауза. Скажи «хвост brain пустой ответ» — "
                          "покажу лог, или повтори ход." + ev, "brain", None,
