@@ -133,6 +133,7 @@ from core import uptime as _uptime   # H7 аудита: момент рожде�
 from core.brain import BrainClient, is_refusal
 from core.memory import Memory
 from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
+from core import kladovaya  # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, следующий ход дочитывает
 from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
 from core import benchlog  # Ф187 «ЗАМЕР» (круг 31): скорость мозга живыми цифрами
 
@@ -1623,6 +1624,11 @@ class Agent:
             return Reply(shores.render(), "python", "shores")
         if lowq in ("границы", "какие границы", "куда ты не ходишь"):
             return Reply(borders.render(), "python", "borders")
+        # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, следующий
+        # ход дочитывает. Совет дома — тоже команда: кладовая честно
+        # говорит и пустоту («хвост влезал целиком»), не молчит.
+        if lowq in ("кладовая", "что в кладовой", "что не влезло"):
+            return Reply(kladovaya.report(), "python", "kladovaya")
         # Ф99 «ГИГИЕНА ДОМА» (круг 17): журналы лицом — живые размеры,
         # архивы, закон ротации и честное исключение (хеш-цепь стража).
         # Мозг молчит: это факты файловой системы, не фантазии 30B;
@@ -2035,7 +2041,7 @@ class Agent:
         # v2 (22.11): «что ты видишь» — тоже команда — так спрашивает
         # Создатель, и ответ должен прийти сразу, а не «дай команду посмотри».
         if (lowq in ("что на экране", "опиши экран") or lowq == "посмотри"
-                or low.startswith("посмотри") or low.startswith("посмотри,")
+                or low.startswith("посмотри ") or low.startswith("посмотри,")
                 or low.startswith("что ты видишь") or low.startswith("что видишь")):
             return Reply(eyes.describe_text(), "python", "eyes")
         # №3 «что изменилось» (роадмап 30): пиксельная сверка с последним
@@ -2983,6 +2989,19 @@ class Agent:
                              + state)
         except Exception as e:
             _lesson("контекст-сбой", "состояние: %s: %s" % (type(e).__name__, e))
+        # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, дом дочитывает
+        # следующим ходом. СРАЗУ после состояния: часы — закон фактов,
+        # дочитать — первое дело мозга после них; в голодном хвосте диета
+        # режет кладовую последней из люксов (с конца: шрамы, RAG,
+        # процедура, кладовая, состояние) — записям это не смертельно:
+        # не доехала — остаётся непрочитанной до следующего рейса.
+        _pantry = ""
+        try:
+            _pantry = kladovaya.unread_block()
+            if _pantry:
+                parts.append(_pantry)
+        except Exception as e:
+            _lesson("контекст-сбой", "кладовая: %s: %s" % (type(e).__name__, e))
         # КРУГ 33 (аудит И., К10): правила уроков — в подвижном хвосте
         # (было в статичной системе и рвало KV-кэш при каждом уроке).
         # КРУГ 40 (№464): заповеди теперь ПОСЛЕДНИЕ и неприкосновенные —
@@ -3030,7 +3049,16 @@ class Agent:
         if _lessons:
             constitution = ("ПРАВИЛА УРОКОВ ДОМА (живой журнал — держи "
                             "в виду):\n- " + "\n- ".join(_lessons))
-        return self._fit_turn_context(parts, constitution)
+        fitted = self._fit_turn_context(parts, constitution)
+        # Ф218: доехала ЦЕЛИКОМ — прочитано (укороченную диетой дочитывать
+        # заново: записи остаются в рейсе до полного блока или выбытия)
+        if _pantry and _pantry in fitted:
+            try:
+                kladovaya.mark_read()
+            except Exception as e:
+                _lesson("контекст-сбой", "кладовая-прочитано: %s: %s"
+                        % (type(e).__name__, e))
+        return fitted
 
     def _fit_turn_context(self, parts: list, constitution: str) -> str:
         """Вписать хвост хода в потолок TURN_CONTEXT_MAX_CHARS, не трогая
@@ -3065,6 +3093,7 @@ class Agent:
         while lux and _total(lux) > budget:
             last = lux[-1]
             lines = last.splitlines()
+            lost_whole = last          # Ф218: что срезано — то в кладовую
             if len(lines) >= 3:
                 # ужать ПО СТРОКАМ с конца: остался заголовок и хоть
                 # одна строка — блок жив, слабейшее ушло первым
@@ -3077,10 +3106,32 @@ class Agent:
                     lux[-1] = ("\n".join(lines[:keep])
                                + "\n…(хвост блока обрезан бюджетом хода)")
                     if _total(lux) <= budget:
+                        # Ф218: уехали голова и середина — урезанный
+                        # хвост блока ложится в кладовую, следующим
+                        # ходом мозг его дочитает
+                        if lost_whole.startswith(kladovaya.BLOCK_MARK):
+                            pass      # сама кладовая не кладётся — нет петли
+                        else:
+                            try:
+                                kladovaya.put_cut("\n".join(lines[keep:]))
+                            except Exception as e:
+                                _lesson("контекст-сбой",
+                                        "кладовая-запись: %s: %s"
+                                        % (type(e).__name__, e))
                         break
             _lesson("контекст-диета",
                     "хвост хода: «%s…» не влез — заповеди "
                     "неприкосновенны" % lux[-1].split("\n", 1)[0][:60])
+            # Ф218: блок ушёл целиком — весь (уже урезанный попыткой
+            # выше) не влез; в кладовую ложится ПОЛНЫЙ срез (что
+            # уехало в ужатом — не ездило вовсе). Сама кладовая не
+            # кладётся: петля закрыта в put_cut, тут — вторая броня.
+            if not lost_whole.startswith(kladovaya.BLOCK_MARK):
+                try:
+                    kladovaya.put_cut(lost_whole)
+                except Exception as e:
+                    _lesson("контекст-сбой", "кладовая-запись: %s: %s"
+                            % (type(e).__name__, e))
             lux.pop()
         text = "\n\n".join(lux)
         if budget <= 0:

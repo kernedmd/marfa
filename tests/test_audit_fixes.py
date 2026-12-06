@@ -81,13 +81,19 @@ def test_h10_clean_metadata_empty_is_dict_not_none():
 def test_k5_iso_strings_do_not_crash(home, monkeypatch):
     _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
-    # запись с ISO-строками — как после импорта/ручной правки
+    # запись с ISO-строками — как после импорта/ручной правки.
+    # КРУГ 47 (порт лекарства станции круга 43): даты — ЖИВЫЕ ЧАСЫ
+    # (создана месяц назад, жива ещё день): вшитые «2026-12-01» протухли
+    # 01.12.2026 и красили батарею дома каждый день.
+    now = dt.datetime.now()
+    created = (now - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S")
+    expire = (now + dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")
     mem.fallback.add({"id": "iso1", "text": "строка с ISO датой про порты",
                       "norm": "строка с iso датой про порты", "tags": [],
                       "importance": 1.0,
-                      "created_at": "2026-11-01T10:00:00",
-                      "updated_at": "2026-11-01T10:00:00",
-                      "expire_at": "2026-12-01T10:00:00",
+                      "created_at": created,
+                      "updated_at": created,
+                      "expire_at": expire,
                       "hits": 0, "links": []})
     assert mem._alive(mem._records()[0]) is True
     got = mem.recall("ISO дата")              # не TypeError
