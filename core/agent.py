@@ -109,6 +109,7 @@ from typing import Optional
 from core import config, context, creator_gate, daypulse, diary, eyes, feelings, hands, identity, loghygiene, progress
 from core import musing, sleep                    # внутренняя жизнь организма (23.11)
 from core import rules                            # законы дома: автор и исполнитель (№40)
+from core import doctrine_hygiene                 # КРУГ 43 (№488): чердак доктрины — уборка до ЧП
 from evolution import lessons                     # журнал уроков: ядерные правила — в каждом ходе (круг 20)
 from evolution import procedure                   # процедура до действия: чек-лист Марфы читает дом перед действием (круг 37)
 from core import notes, shopping, worklog, expenses, habits  # круг 1: быт (Ф11-Ф15)
@@ -128,6 +129,7 @@ from core import agenda, filefind, legacy, shelf, weight  # круг 6: дом �
 from core import answercache, promptweight, brainhealth, energy  # круг 7: скорость (Ф41, Ф43-Ф45, день-9)
 from core import seal, shores, borders            # круг 8: печати и калитка (Ф46, Ф48-Ф49, день-9)
 from core import semantic, diaryday, personcard, dialogexport  # круг 9: смыслы и архив (Ф52-Ф55, день-9)
+from core import dialog   # Ф160 (круг 42): марка [голосом] текущего хода — единый формат с историей
 from core import uptime as _uptime   # H7 аудита: момент рождения процесса — импорт модуля
 # (панель поднимает агента на старте), а не первый запрос
 from core.brain import BrainClient, is_refusal
@@ -136,6 +138,7 @@ from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая пра
 from core import kladovaya  # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, следующий ход дочитывает
 from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
 from core import benchlog  # Ф187 «ЗАМЕР» (круг 31): скорость мозга живыми цифрами
+from core import chorus, insight, promise, secret, letter, riddle  # КРУГ 46 «ПРИСТРОЙКА»: флигель — шесть комнат (Ф188-Ф217)
 
 
 def _lesson(kind: str, text: str) -> None:
@@ -219,6 +222,39 @@ VOICE_TOOL_NOTE = (
     "для текста Создателя, а у тебя есть инструмент speak. Хочешь озвучить "
     "свои слова — позови speak и положи текст в args.text. Не зови code_patch "
     "ради озвучки: голос уже орган дома, создавать его не нужно."
+)
+
+# КРУГ 42 «СЫРОЙ ГОЛОС» (№485, решение с Создателем день-21): расшифровка
+# ушей едет в мозг СЫРОЙ — вся нормализация запрещена по пути (память
+# хранит исходник, толкование живёт в ходе). Значит, мозг обязан ЗНАТЬ,
+# что сырой голос — его будни, и как читать из него задачу: междометия —
+# шум, самоправка — верить последней версии, двоящееся число — короткий
+# вопрос, а не угаданное действие; обращение «Марфа» — не часть задачи.
+# Марка [голосом] — и на ТЕКУЩЕМ ходе (продление Ф160, см. ask_json в
+# _dispatch): закон видит, ЧТО читает. Замер: 301 симв = 151 ток.
+VOICE_RAW_LAW = (
+    "ГОЛОСОВЫЕ ХОДЫ — СЫРАЯ РАСШИФРОВКА УШЕЙ: междометия («ну», «это», "
+    "«короче») — шум, не часть задачи; самоправка («нет, стоп, лучше…») — "
+    "верь последней версии; если после этого число или имя всё равно "
+    "двоится (шесть/семь) — задай короткий вопрос в answer БЕЗ action; "
+    "обращение «Марфа» — не часть задачи."
+)
+
+# КРУГ 42 «КАЧЕСТВО БИЛЕТОВ» (№486): слуга-кодер (7B) получает работу
+# БИЛЕТОМ от мозга (30B): {"action": {"tool", "args"}} — намерение, а не
+# код и не протокол (файл читает дом, промпт слуге собирает Python).
+# Дыры, которые лечит закон: выдуманные имена инструментов (set_alarm
+# внешнего промпта), аргументы-промахи (check_brackets с путём вместо
+# текста), билеты наугад без данных и новые поля (actions[]/
+# needs_confirmation молча съедались диспетчером — Ф80/Ф82 есть
+# единственный контракт). Замер: 188 симв = 94 ток; на 6 ток подрезан
+# против цели 109 — иначе система 4087 = 95,05% потолка и тревога
+# роста (№481, порог 95%) ревела бы на каждом рестарте — шум, глухой
+# к росту (урок круга 41); с подрезкой дом 4081 = 94,9% — молчит.
+TICKET_LAW = (
+    "ЗАКОН БИЛЕТОВ РУКАМ: имя инструмента точно из списка; аргументы "
+    "полные и настоящие; не хватает данных — спроси в answer БЕЗ "
+    "action, наугад не пиши; никаких новых полей: только tool и args."
 )
 
 # Ф176 «ЗАКОН УШЕЙ» (круг 29, живой лог дня-16): «Да, ты уже все же "
@@ -997,6 +1033,11 @@ def _house_state() -> str:
 class Agent:
     """Диспетчер: быстрые команды — 0 сек на Python, остальное — мозг 30B."""
 
+    # КРУГ 41 (№481): тревога роста системы взведена? Один урок на
+    # случай (гистерезис в _static_system): не спамить журнал каждый
+    # ход, но и не промолчать при повторном росте.
+    _system_fat_warned = False
+
     def __init__(self, brain=None, memory=None, doctrine=None) -> None:
         self.brain = brain if brain is not None else BrainClient()
         self.memory = memory if memory is not None else Memory()
@@ -1005,6 +1046,21 @@ class Agent:
         # только явный None, а проверки ниже — честная броня, не мёртвый
         # код: они остаются на случай, когда дом соберут иначе.
         self.doctrine = doctrine if doctrine is not None else load_doctrine()
+        # КРУГ 43 (№488) «ЧЕРДАК ДОКТРИНЫ»: ядро+доктрина не влезают в
+        # бюджет L0 (4300 минус преамбула, как в _static_system) — дом
+        # САМ выносит старейшие записи доктрины на чердак
+        # (data/doctrine_archive.txt; бэкап — до первой же записи).
+        # «Чинить руками Ильи» отменяется: доктрина — живой орган,
+        # уборка — орган дома, как гигиена журналов (Ф99). Броня
+        # (закон №10 р3): сбой уборки не роняет дом — без неё ЧП
+        # остаётся честным ValueError закона контекста.
+        try:
+            self.doctrine = doctrine_hygiene.ensure_budget(
+                self.doctrine, core_text=Agent._static_core(),
+                budget=(config.PROMPT_BUDGET_TOKENS
+                        - config.token_estimate(BrainClient.PREAMBLE)))
+        except Exception:
+            pass
 
     # ---------- быстрые команды (мозг молчит) ----------
     def _fast(self, text: str, _depth: int = 0) -> Optional[Reply]:
@@ -1606,6 +1662,120 @@ class Agent:
         # Живой прогон — кнопка 97: чат не виснет на двух минутах CPU.
         if lowq in ("замер", "замер скорости", "скорость мозга"):
             return Reply(benchlog.render_last(), "python", "bench")
+
+        # =============================================================
+        # КРУГ 46 «ПРИСТРОЙКА» — ФЛИГЕЛЬ: ШЕСТЬ КОМНАТ (Ф188–Ф217).
+        # Все — рефлексы: мозг молчит, каждая комната — из живых
+        # данных, честная пустота — с путём лечения. ХОР — голоса
+        # органов; ДОГАДКА — гипотезы с пометкой; ОБЕЩАНИЕ — слово
+        # Марфы; ТАЙНА — замок печати; ПИСЬМО — капсулы времени;
+        # УГАДАЙКА — игра из живой памяти.
+        # =============================================================
+        # --- ХОР (Ф188–Ф192): консилиум — голоса из живых данных ---
+        if lowq.startswith(("что говорит ", "что скажет ")):
+            _parts = lowq.split(" ", 3)
+            _tail = " ".join(_parts[2:]) if len(_parts) >= 3 else ""
+            _om = re.match(
+                r"(памят\w*|глаз\w*|ух\w*|горл\w*|дневник\w*)"
+                r"\s*(?:о|об|про)?\s*(.*)", _tail.strip())
+            if _om:
+                return Reply(chorus.render_organ(_om.group(1), _om.group(2)),
+                             "python", "chorus")
+        if lowq in ("консилиум", "собери консилиум") or \
+                lowq.startswith(("консилиум ", "собери консилиум ")):
+            _topic = re.sub(r"^(собери\s+)?консилиум\s*(о|об|про)?\s*",
+                            "", lowq).strip()
+            return Reply(chorus.render_consilium(_topic),
+                         "python", "chorus")
+        if lowq.startswith("кто в доме главный"):
+            _topic = re.sub(r"^кто в доме главн\w*\s*(по|за|в)?\s*", "",
+                            lowq).strip()
+            return Reply(chorus.render_who_owns(_topic),
+                         "python", "chorus")
+        if lowq in ("голоса дома", "голоса органов"):
+            return Reply(chorus.render_voices(), "python", "chorus")
+        if lowq.startswith("мнение дома"):
+            _topic = re.sub(r"^мнение дома\s*(о|об|про)?\s*", "", lowq).strip()
+            return Reply(chorus.render_opinion(_topic), "python", "chorus")
+        # --- ДОГАДКА (Ф193–Ф197): гипотезы честно помечены ---
+        if lowq in ("какая у тебя догадка", "твоя догадка", "догадка"):
+            return Reply(insight.render_guess(), "python", "insight")
+        if lowq.startswith("свяжи "):
+            _pair = re.split(r"\s+и\s+", lowq[len("свяжи "):], maxsplit=1)
+            if len(_pair) == 2:
+                return Reply(insight.render_link(_pair[0].strip(),
+                                                 _pair[1].strip()),
+                             "python", "insight")
+        if lowq.startswith("что изменилось за "):
+            _dm = re.search(r"за\s+(\d+)\s+дн", lowq)
+            return Reply(insight.render_delta(int(_dm.group(1))
+                                              if _dm else 7),
+                         "python", "insight")
+        if lowq in ("найди закономерность", "закономерность"):
+            return Reply(insight.render_pattern(), "python", "insight")
+        if lowq in ("тема недели", "какая тема недели"):
+            return Reply(insight.render_week_theme(), "python", "insight")
+        # --- ОБЕЩАНИЕ (Ф198–Ф202): слово Марфы — живой счёт ---
+        if lowq.startswith("пообещай"):
+            _ptext = re.sub(r"^пообеща\w*\s*(мне)?\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(promise.add(_ptext), "python", "promise")
+        if lowq in ("что ты обещала", "что обещала", "обещания"):
+            return Reply(promise.render_list(), "python", "promise")
+        if lowq in ("сдержала ли обещание", "сдержала ли ты обещание",
+                    "сдержала ли"):
+            return Reply(promise.render_check(), "python", "promise")
+        if lowq in ("обещание сдержано", "обещание выполнено"):
+            return Reply(promise.resolve("kept"), "python", "promise")
+        if lowq in ("обещание нарушено", "ты нарушила обещание"):
+            return Reply(promise.resolve("broken"), "python", "promise")
+        if lowq.startswith("сними обещание"):
+            return Reply(promise.release(), "python", "promise")
+        if lowq in ("сколько обещаний", "сколько обещаний живо"):
+            return Reply(promise.render_count(), "python", "promise")
+        # --- ТАЙНА (Ф203–Ф207): «между нами» — замок печати ---
+        if lowq.startswith(("это между нами", "это тайна")):
+            _stext = re.sub(r"^это (?:между нами|тайна)\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(secret.mark(_stext), "python", "secret")
+        if lowq in ("что между нами", "между нами"):
+            return Reply(secret.render_list(), "python", "secret")
+        if lowq.startswith("это уже не тайна"):
+            _stext = re.sub(r"^это уже не тайна\s*[:.\- ]*\s*", "",
+                            t, flags=re.IGNORECASE).strip()
+            return Reply(secret.release(_stext), "python", "secret")
+        if lowq in ("какие тайны ты хранишь", "какие тайны",
+                    "сколько тайн"):
+            return Reply(secret.render_count(), "python", "secret")
+        # --- ПИСЬМО (Ф208–Ф212): капсулы времени ---
+        if lowq in ("напиши письмо в завтра", "письмо в завтра"):
+            return Reply(letter.write(1), "python", "letter")
+        _lm = re.match(r"^напиши письмо (?:мне )?через (\d+) дн", lowq)
+        if _lm:
+            return Reply(letter.write(int(_lm.group(1))), "python", "letter")
+        if lowq in ("напиши письмо себе", "письмо себе"):
+            return Reply(letter.write(7, to="self"), "python", "letter")
+        if lowq in ("есть ли письма мне", "какие письма",
+                    "что с письмами"):
+            return Reply(letter.render_list(), "python", "letter")
+        if lowq in ("прочитай письмо", "прочитай письма"):
+            return Reply(letter.read_due(), "python", "letter")
+        if lowq in ("когда письмо придёт", "когда письмо придет"):
+            return Reply(letter.render_next_due(), "python", "letter")
+        # --- УГАДАЙКА (Ф213–Ф217): игра из живой памяти ---
+        if lowq in ("загадай", "загадай загадку", "загадай что-нибудь"):
+            return Reply(riddle.start(), "python", "riddle")
+        if lowq == "подсказка" or lowq.startswith("подсказка "):
+            return Reply(riddle.hint(), "python", "riddle")
+        if lowq == "сдаюсь" or lowq.startswith("сдаюсь "):
+            return Reply(riddle.give_up(), "python", "riddle")
+        if lowq in ("счёт угадаек", "счет угадаек", "счёт игры"):
+            return Reply(riddle.render_score(), "python", "riddle")
+        if lowq.startswith("это ") and riddle.has_live():
+            # догадка — ТОЛЬКО при живой загадке; обычная речь
+            # («это хорошо!») живёт своей жизнью и мимо игры
+            return Reply(riddle.guess(t[4:].strip()), "python", "riddle")
+
         m = answercache.parse(t)
         if m and m[0] == "forget":
             return Reply(answercache.forget_all(), "python", "answercache")
@@ -2891,7 +3061,8 @@ class Agent:
         (она молчала о трёх законах и занижала статику на ~540 ток).
         """
         return IDENTITY + "\n\n" + identity.manifest_slim() + "\n\n" \
-            + VOICE_TOOL_NOTE + "\n\n" + EARS_LAW + "\n\n" + FACT_LAW \
+            + VOICE_TOOL_NOTE + "\n\n" + VOICE_RAW_LAW + "\n\n" + TICKET_LAW \
+            + "\n\n" + EARS_LAW + "\n\n" + FACT_LAW \
             + "\n\n" + SPEED_LAW + "\n\n" + TONE_LAW
 
     def _lessons_lines(self) -> list[str]:
@@ -2954,7 +3125,13 @@ class Agent:
             prompt, rep = context.build_system(
                 doctrine=self.doctrine, state_text="", genome_rules=[],
                 rag_memories=[], core=self._static_core(),
-                lessons_rules=[])
+                lessons_rules=[],
+                # КРУГ 41 (№481): закон считает систему ЦЕЛИКОМ — преамбула
+                # мозга едет ПОВЕРХ ядра, её место резервируется ДО
+                # сборки: бюджет ядра+доктрины = потолок системы минус
+                # преамбула. Прежде никто её не считал (~550 поверх).
+                budget=(config.PROMPT_BUDGET_TOKENS
+                        - config.token_estimate(BrainClient.PREAMBLE)))
             # КРУГ 33 (аудит И., К10): УРОКИ УШЛИ ИЗ СТАТИКИ. _lessons_
             # lines() в системе рвал KV-кэш при каждом новом уроке —
             # именно в дни, когда дом сыпет уроками (нарушение Ф77).
@@ -2966,12 +3143,27 @@ class Agent:
             _lesson("контекст-обрезан", d)   # что не влезло — видно архитектору
         # Ф185 «КРАН» (круг 31): настоящая статика меряется при каждой
         # сборке — кран считает остаток контекста для хвоста от НЕЁ, а не
-        # от бюджета 5500 (честный остаток №481: худший случай бюджетов
-        # 5500+1000+1700+768+200 = 9168 > 8192 жил на удаче живой статики)
+        # от потолка закона (честный остаток №481: худший случай жил
+        # на удаче живой статики)
         self._static_est = config.token_estimate(prompt)
+        # КРУГ 41 (№481): тревога роста — система целиком (преамбула+
+        # ядро+доктрина) против потолка; 95% — зов архитектора
+        try:
+            sys_tok = config.token_estimate(BrainClient.PREAMBLE + "\n" + prompt)
+            fat = sys_tok * 20 >= config.PROMPT_BUDGET_TOKENS * 19
+            if fat and not Agent._system_fat_warned:
+                _lesson("система-растёт",
+                        "система %d ток = %d%% потолка %d — манифест "
+                        "растёт кругами, следующему кругу нужна диета; "
+                        "скажи архитектору («вес промпта» покажет слои)"
+                        % (sys_tok, sys_tok * 100 // config.PROMPT_BUDGET_TOKENS,
+                           config.PROMPT_BUDGET_TOKENS))
+            Agent._system_fat_warned = fat
+        except Exception:
+            pass          # тревога — орган, не страж: сбой не роняет ход
         return prompt
 
-    def _turn_context(self, user_text: str) -> str:
+    def _turn_context(self, user_text: str, system_text: str = "") -> str:
         """Подвижный контекст ХОДА (Ф77): состояние дома + RAG.
 
         Едет служебным блоком в сообщении Создателя (brain.ask_json,
@@ -2979,6 +3171,17 @@ class Agent:
         состояния меняются каждый ход: в системе им не место, иначе
         KV-кэш рвётся и мозг платит полным префиллом за каждое
         «Привет». Броня: упавшее состояние — пустой блок, ход живёт.
+
+        КРУГ 41 (№482) — КАТАЛОГ ПО РОДСТВУ: слова Создателя похожи на
+        команду дома (будильник, траты, голос…) — в хвост едут ТОЧНЫЕ
+        имена родственных групп (identity.catalog_block): манифест в
+        системе сел на диету, но мозг видит имена ровно в тот ход,
+        когда они нужны (этаж 2 из identity, №451/453 — не слепить).
+
+        КРУГ 41 (№481) — ХВОСТ ИЗ КОТЛА: потолок хвоста = котёл
+        (PROMPT_TAIL_POT_TOKENS) минус ЖИВАЯ система, а не слепая
+        база: диета манифеста напрямую покупает место состоянию и
+        RAG. system_text — собранная система хода (для сметы котла).
         """
         parts: list[str] = []
         try:
@@ -2989,19 +3192,16 @@ class Agent:
                              + state)
         except Exception as e:
             _lesson("контекст-сбой", "состояние: %s: %s" % (type(e).__name__, e))
-        # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, дом дочитывает
-        # следующим ходом. СРАЗУ после состояния: часы — закон фактов,
-        # дочитать — первое дело мозга после них; в голодном хвосте диета
-        # режет кладовую последней из люксов (с конца: шрамы, RAG,
-        # процедура, кладовая, состояние) — записям это не смертельно:
-        # не доехала — остаётся непрочитанной до следующего рейса.
-        _pantry = ""
+        # КРУГ 41 (№482) — ЭТАЖ 2 МАНИФЕСТА: каталог по родству слов
+        # Создателя. Сразу после состояния (дата — закон фактов) и ДО
+        # остальных люксов: это тема самого хода — диета хвоста ест
+        # люксы с конца, каталог умирает последним из подвижных.
         try:
-            _pantry = kladovaya.unread_block()
-            if _pantry:
-                parts.append(_pantry)
+            catalog = identity.catalog_block(user_text)
+            if catalog:
+                parts.append(catalog)
         except Exception as e:
-            _lesson("контекст-сбой", "кладовая: %s: %s" % (type(e).__name__, e))
+            _lesson("контекст-сбой", "каталог: %s: %s" % (type(e).__name__, e))
         # КРУГ 33 (аудит И., К10): правила уроков — в подвижном хвосте
         # (было в статичной системе и рвало KV-кэш при каждом уроке).
         # КРУГ 40 (№464): заповеди теперь ПОСЛЕДНИЕ и неприкосновенные —
@@ -3049,36 +3249,46 @@ class Agent:
         if _lessons:
             constitution = ("ПРАВИЛА УРОКОВ ДОМА (живой журнал — держи "
                             "в виду):\n- " + "\n- ".join(_lessons))
-        fitted = self._fit_turn_context(parts, constitution)
-        # Ф218: доехала ЦЕЛИКОМ — прочитано (укороченную диетой дочитывать
-        # заново: записи остаются в рейсе до полного блока или выбытия)
-        if _pantry and _pantry in fitted:
-            try:
-                kladovaya.mark_read()
-            except Exception as e:
-                _lesson("контекст-сбой", "кладовая-прочитано: %s: %s"
-                        % (type(e).__name__, e))
-        return fitted
+        return self._fit_turn_context(parts, constitution,
+                                      system_text=system_text)
 
-    def _fit_turn_context(self, parts: list, constitution: str) -> str:
-        """Вписать хвост хода в потолок TURN_CONTEXT_MAX_CHARS, не трогая
-        заповеди (КРУГ 40, №464).
+    def _fit_turn_context(self, parts: list, constitution: str,
+                          system_text: str = "") -> str:
+        """Вписать хвост хода в потолок КОТЛА, не трогая заповеди.
 
-        Диета ест ЛЮКСЫ с конца — шрамы, затем RAG, затем процедура, затем
-        хвост состояния; последняя часть прежде чем упасть целиком ЖИРНЕТ
-        ПО СТРОКАМ с конца (слабейшее воспоминание RAG и последний шаг
-        уходят первыми — закон L3: режем целиком строку, не разрезаем
-        смысл); конституция и первая строка состояния (дата — закон
-        фактов) выживают всегда. Потолок brain.ask_json остаётся вторым
-        замком: после этой сборки он для заповедей не срабатывает.
+        КРУГ 40 (№464): заповеди — целиком и последними; диета ест
+        ЛЮКСЫ с конца — шрамы, затем RAG, затем процедура, затем
+        каталог (круг 41), затем хвост состояния; последняя часть
+        прежде чем упасть целиком ЖИРНЕЕТ ПО СТРОКАМ с конца (слабейшее
+        воспоминание RAG и последний шаг уходят первыми — закон L3:
+        режем целиком строку, не разрезаем смысл); конституция и первая
+        строка состояния (дата — закон фактов) выживают всегда.
+
+        КРУГ 41 (№481) — ПОТОЛОК ИЗ КОТЛА, не слепая база: котёл
+        PROMPT_TAIL_POT_TOKENS минус ЖИВАЯ система; база
+        TURN_CONTEXT_MAX_CHARS действует при системе у потолка, диета
+        системы расширяет хвост до ABS. Потолок brain.ask_json —
+        второй замок тем же законом.
+
+        КРУГ 46 «ВОССОЕДИНЕНИЕ» — КОТЁЛ ∩ КРАН (Ф185): котёл — ЗАКОН
+        дома, а живой сервер (/props) — ПРАВДА: сервер назвал контекст
+        УЖЕ номинала — котёл сжимается до живого остатка (ctxvalve.
+        live_pot_tokens). Сервер молчит — котёл номинальный: поведение
+        дома не меняется молча. Кран в броне: споткнулся — закон как был.
         """
-        # Ф185 «КРАН» (круг 31): потолок хвоста — от ЖИВОГО контекста
-        # сервера (/props) и настоящей статики. Сервер не назвал правду
-        # (спал, старая сборка) — потолок прежний из закона дома: поведение
-        # не меняется молча. Кран в броне: споткнулся — закон как был.
+        cap = int(config.TURN_CONTEXT_MAX_CHARS)
         try:
-            cap, _valve = ctxvalve.turn_cap_chars(
-                getattr(self, "_static_est", None))
+            if system_text:
+                # КРУГ 41 (№481): смета — ЖИВАЯ система хода; без сметы —
+                # консервативная база (хвост не смеет вырасти потому, что
+                # смете не дали данных). КРУГ 46: котёл — ПРОИЗВОДНАЯ
+                # инварианта 8192 (∩ живой контекст крана, live_pot_tokens)
+                sys_tok = config.token_estimate(system_text)
+                pot = ctxvalve.live_pot_tokens()
+                pot_chars = max(0, pot - sys_tok) \
+                    * config.CHARS_PER_TOKEN_EST
+                cap = int(max(0, min(int(config.TURN_CONTEXT_ABS_MAX_CHARS),
+                                     pot_chars)))
         except Exception:
             cap = int(config.TURN_CONTEXT_MAX_CHARS)
         sep = len("\n\n")
@@ -3648,13 +3858,18 @@ class Agent:
         if _more:
             _prev_ans = _last_assistant_text(history)
             if _prev_ans:
-                _cut = len(_prev_ans) > 1500
+                # КРУГ 41 (№481): цитата живёт в резерве слов Создателя
+                # (USER_TEXT_RESERVE_TOKENS*2 символов); прежние 1500
+                # симв (~750 оценки) раздували сообщение хода над законом.
+                _quote_cap = int(config.USER_TEXT_RESERVE_TOKENS
+                                 * config.CHARS_PER_TOKEN_EST)
+                _cut = len(_prev_ans) > _quote_cap
                 user_text = (
                     "Раскрой свой предыдущий ответ полнее и глубже, своими "
                     "словами — Создатель попросил подробнее. Не отсылай его "
                     "к прошлому сообщению, вот он целиком: «%s»%s"
-                    % (_prev_ans[:1500],
-                       "» (первые 1500 символов — ответ был длиннее)"
+                    % (_prev_ans[:_quote_cap],
+                       "» (цитата обрезана бюджетом хода — ответ был длиннее)"
                        if _cut else "»"))
         # Ф41 ПАМЯТЬ ОТВЕТОВ (день-9): повторный вопрос — Марфа помнит,
         # что отвечала, и отвечает мгновенно; честность — в первой строке
@@ -3709,7 +3924,10 @@ class Agent:
         # место: часы рвали бы KV-кэш префикса каждым ходом)
         turn_context = ""
         try:
-            turn_context = self._turn_context(user_text)
+            # КРУГ 41 (№481): хвосту нужен размер ЖИВОЙ системы — смета
+            # котла (система+хвост делят один бюджет)
+            turn_context = self._turn_context(user_text,
+                                               system_text=system_extra)
         except Exception as e:
             _lesson("контекст-сбой", "хвост хода: %s: %s" % (type(e).__name__, e))
         progress.stage("мозг думает — кратко и по делу, ответ напечатается живьём…")
@@ -3729,8 +3947,14 @@ class Agent:
         nudge = ""
         for _attempt in (1, 2):
             try:
+                # Ф160 (круг 42, №485): марка [голосом] — и на ТЕКУЩЕМ ходе.
+                # Прежде марка жила только в истории: мозг видел «[голосом]»
+                # у прошлых ходов и голый текст у себя под носом — закон
+                # сырого голоса обязан знать, ЧТО он читает. Формат — один
+                # на дом: dialog._VOICE_MARK (как у истории).
                 decision = self.brain.ask_json(
-                    user_text + nudge, system_extra=system_extra,
+                    (dialog._VOICE_MARK if getattr(self, "_turn_voice", False) else "") + user_text + nudge,
+                    system_extra=system_extra,
                     history=history,
                     # Ф186 «РЕЖИМЫ РЕЧИ»: бюджет и сэмплинг — от режима
                     # (точный = закон дома: 320 ток, характер доктрины)

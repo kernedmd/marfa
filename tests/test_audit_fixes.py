@@ -82,9 +82,8 @@ def test_k5_iso_strings_do_not_crash(home, monkeypatch):
     _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
     # запись с ISO-строками — как после импорта/ручной правки.
-    # КРУГ 47 (порт лекарства станции круга 43): даты — ЖИВЫЕ ЧАСЫ
-    # (создана месяц назад, жива ещё день): вшитые «2026-12-01» протухли
-    # 01.12.2026 и красили батарею дома каждый день.
+    # КРУГ 43: даты — ЖИВЫЕ ЧАСЫ (создана месяц назад, жива ещё день):
+    # вшитые «2026-12-01» протухли 01.12.2026 и красили батарею дома.
     now = dt.datetime.now()
     created = (now - dt.timedelta(days=30)).strftime("%Y-%m-%dT%H:%M:%S")
     expire = (now + dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%S")

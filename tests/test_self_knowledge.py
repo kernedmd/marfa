@@ -182,11 +182,17 @@ def test_manifest_static_prefix_for_kv_cache():
 
 
 def test_manifest_mentions_fast_commands():
-    """Мозг знает быстрые команды дома — чтобы подсказывать, а не фантазировать."""
+    """Мозг знает быстрые команды дома — чтобы подсказывать, а не
+    фантазировать. КРУГ 41 (№482): два этажа — статикой (ядро команд)
+    или по родству (группы каталога доставляют имя в родственный ход)."""
     extra = _agent()._static_system()
+    from core import identity
+    group_corpus = " | ".join(n for _, names in identity.COMMAND_GROUPS
+                              for n in names)
     for cmd in ("посмотри", "помни", "подведи день", "сколько ты не спала",
                 "посмотри в камеру", "руки <задача>"):
-        assert cmd in extra, "в манифесте нет команды: " + cmd
+        assert cmd in extra or cmd in group_corpus, \
+            "в манифесте нет команды: " + cmd
 
 
 def test_manifest_warns_about_dry_hands():

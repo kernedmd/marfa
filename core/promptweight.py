@@ -133,7 +133,13 @@ def _layers() -> list[tuple[str, int]]:
 
 def render() -> str:
     """«вес промпта» — картина одним ответом: истина журнала + оценка
-    слоёв + бюджет + как это лечится."""
+    слоёв + бюджет + как это лечится.
+
+    КРУГ 41 (№481): закон контекста честен ВШЕСТЕРОМ и картина — тоже:
+    котёл (система+хвост) + история + слова Создателя + генерация +
+    оверхед шаблона. Прежний отчёт молчал о преамбуле мозга и живом
+    потолке хвоста — Создатель лечил медленность по неполной цифре.
+    """
     lines = ["ВЕС ПРОМПТА:"]
     real = _last_brain_prompt_tokens()
     if real is not None:
@@ -148,6 +154,14 @@ def render() -> str:
         tok = _est_tokens_from_chars(chars)
         total_est += tok
         lines.append("  · %s — ~%d ток (оценка)" % (name, tok))
+    # КРУГ 41: преамбула — тоже слой системы (закон считает её)
+    try:
+        from core.brain import BrainClient as _bc
+        pre_tok = _est_tokens(_bc.PREAMBLE)
+        lines.append("  · преамбула мозга (формат JSON, закон ключа) — "
+                     "~%d ток (оценка)" % pre_tok)
+    except Exception:
+        pass
     lines.append("  · история диалога — до %d ток, отдельными сообщениями "
                  "поверх системы; прошлые дни — выжимкой (Ф79)"
                  % config.HISTORY_BUDGET_TOKENS)
@@ -158,10 +172,52 @@ def render() -> str:
     # чат-шаблона (role-маркеры, BOS) и хвост хода входят в цену,
     # которую платит сервер; прежде отчёт молчал о них, и Создатель
     # лечил медленность по неполной цифре.
-    lines.append("плюс служебные токены шаблона — до %d (К6: role-маркеры, "
-                 "BOS, по ~5 на сообщение) и хвост хода выше — закон "
-                 "контекста считает ИХ ТОЖЕ (5500+1000+768+%d <= 8192)"
-                 % (config.CHAT_OVERHEAD_TOKENS, config.CHAT_OVERHEAD_TOKENS))
+    # КРУГ 41 (№481): закон ВШЕСТЕРОМ — с котлом и словами Создателя.
+    # КРУГ 46: котёл в отчёте — ЖИВОЙ (кран Ф185): сервер назвал 8192 —
+    # котёл сжимается до живого остатка; молчит — номинал закона, его
+    # держит второй замок brain.ask_json. Отчёт не врёт числом.
+    try:
+        from core import ctxvalve as _cv
+        pot_live = _cv.live_pot_tokens()
+        pot_note = (" (живой — кран /props)" if pot_live
+                    < config.PROMPT_TAIL_POT_TOKENS
+                    else " (номинал закона, сервер молчит — кран не знаю)")
+    except Exception:
+        pot_live = int(config.PROMPT_TAIL_POT_TOKENS)
+        pot_note = " (номинал закона)"
+    lines.append("закон контекста честен вшестером: котёл (система+хвост) "
+                 "%d%s + история %d + слова Создателя %d + генерация %d + "
+                 "оверхед шаблона %d = %d из %d живых"
+                 % (pot_live, pot_note,
+                    config.HISTORY_BUDGET_TOKENS,
+                    config.USER_TEXT_RESERVE_TOKENS,
+                    config.GENERATION_BUDGET_TOKENS,
+                    config.CHAT_OVERHEAD_TOKENS,
+                    pot_live
+                    + config.HISTORY_BUDGET_TOKENS
+                    + config.USER_TEXT_RESERVE_TOKENS
+                    + config.GENERATION_BUDGET_TOKENS
+                    + config.CHAT_OVERHEAD_TOKENS,
+                    config.CONTEXT_TOKENS))
+    # КРУГ 41 (№481): ЖИВОЙ ПОТОЛОК ХВОСТА — смета котла. Диета
+    # манифеста (№482) покупает место хвосту: Создатель видит, сколько
+    # хвосту осталось и КУДА делась разница.
+    try:
+        from core import agent as _agent_mod
+        from core.brain import BrainClient as _bc2
+        sys_tok = config.token_estimate(
+            _bc2.PREAMBLE + "\n" + _agent_mod.Agent._static_core())
+        tail_chars = max(0, config.PROMPT_TAIL_POT_TOKENS - sys_tok) \
+            * config.CHARS_PER_TOKEN_EST
+        tail_cap = int(max(0, min(int(config.TURN_CONTEXT_ABS_MAX_CHARS),
+                                  tail_chars)))
+        lines.append("хвост хода: потолок из котла — %d симв сейчас "
+                     "(живая система ~%d ток оценки; база %d при системе "
+                     "у потолка, максимум %d на диете)"
+                     % (tail_cap, sys_tok, config.TURN_CONTEXT_MAX_CHARS,
+                        config.TURN_CONTEXT_ABS_MAX_CHARS))
+    except Exception:
+        pass          # смета — орган, не страж: сбой не роняет отчёт
     # Ф185 «КРАН» (круг 31): живая правда о контексте сервера — верим
     # органу (/props), а не файлу. В броне: упавший кран не роняет отчёт
     try:
