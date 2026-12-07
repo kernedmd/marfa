@@ -3392,22 +3392,7 @@ class Agent:
         # Ворота — орган, не страж: собственный крах не запирает дом
         # (действие едет дальше с уроком); замок стража fail-closed,
         # эти ворота — fail-open с честным следом.
-        # EXCEPTION (day-7): explicit path (data/journal/logs/musings)
-        # is not blocked. Procedure is for autonomous actions without
-        # an explicit path, not when Ilya directly says where to write.
-        _args = action.get("args") or {}
-        _path = str(
-            _args.get("path")
-            or _args.get("file_path")
-            or _args.get("file")
-            or _args.get("filename")
-            or _args.get("target")
-            or ""
-        ).lower()
-        _explicit_path = any(
-            w in _path for w in ("data", "journal", "musings", "logs")
-        )
-        if tool in procedure.GATED_TOOLS and not _explicit_path:
+        if tool in procedure.GATED_TOOLS:
             try:
                 proc = procedure.load()
                 if proc:
