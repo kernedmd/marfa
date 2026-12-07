@@ -3192,10 +3192,24 @@ class Agent:
                              + state)
         except Exception as e:
             _lesson("контекст-сбой", "состояние: %s: %s" % (type(e).__name__, e))
+        # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, дом дочитывает
+        # следующим ходом. СРАЗУ после состояния: часы — закон фактов,
+        # дочитать — первое дело мозга после них; в голодном хвосте диета
+        # режет кладовую последней из люксов (с конца: шрамы, RAG,
+        # процедура, кладовая) — записям это не смертельно: не доехала —
+        # остаётся непрочитанной до следующего рейса.
+        _pantry = ""
+        try:
+            _pantry = kladovaya.unread_block()
+            if _pantry:
+                parts.append(_pantry)
+        except Exception as e:
+            _lesson("контекст-сбой", "кладовая: %s: %s" % (type(e).__name__, e))
         # КРУГ 41 (№482) — ЭТАЖ 2 МАНИФЕСТА: каталог по родству слов
-        # Создателя. Сразу после состояния (дата — закон фактов) и ДО
-        # остальных люксов: это тема самого хода — диета хвоста ест
-        # люксы с конца, каталог умирает последним из подвижных.
+        # Создателя. Сразу после состояния и кладовой (дата — закон
+        # фактов, дочитанное — первое дело) и ДО остальных люксов: это
+        # тема самого хода — диета хвоста ест люксы с конца, каталог
+        # умирает последним из подвижных.
         try:
             catalog = identity.catalog_block(user_text)
             if catalog:
@@ -3249,8 +3263,17 @@ class Agent:
         if _lessons:
             constitution = ("ПРАВИЛА УРОКОВ ДОМА (живой журнал — держи "
                             "в виду):\n- " + "\n- ".join(_lessons))
-        return self._fit_turn_context(parts, constitution,
-                                      system_text=system_text)
+        fitted = self._fit_turn_context(parts, constitution,
+                                        system_text=system_text)
+        # Ф218: доехала ЦЕЛИКОМ — прочитано (укороченную диетой дочитывать
+        # заново: записи остаются в рейсе до полного блока или выбытия)
+        if _pantry and _pantry in fitted:
+            try:
+                kladovaya.mark_read()
+            except Exception as e:
+                _lesson("контекст-сбой", "кладовая-прочитано: %s: %s"
+                        % (type(e).__name__, e))
+        return fitted
 
     def _fit_turn_context(self, parts: list, constitution: str,
                           system_text: str = "") -> str:

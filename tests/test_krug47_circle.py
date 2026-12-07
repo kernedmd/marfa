@@ -62,17 +62,20 @@ def _agent(brain=None):
 
 # ---------- (1) СВЕРТКА ИМЁН: каталог не лжёт ----------
 
-def test_catalog_154_names_no_duplicates():
+def test_catalog_names_no_duplicates():
     """Сверка станции: 153/153 живых, 0 мёртвых — резать некого. Якорь
     против гниения: ни одного дубля вариантов имён между записями
-    (дубль — это и есть мёртвый вес, второй раз то же имя)."""
+    (дубль — это и есть мёртвый вес, второй раз то же имя).
+    Канон-объединение (08.12, станция): 153 базы станции + 30 флигеля
+    круга 46 (дом) + «кладовая» Ф218 = 184 — две линии слились,
+    число честно выросло."""
     seen = {}
     for entry in FAST_COMMANDS:
         name = entry.split(" — ")[0].strip()
         for v in [x.strip() for x in name.split(" / ")]:
             assert v not in seen, "дубль имени: %s и %s" % (seen.get(v), name)
             seen[v] = name
-    assert len(FAST_COMMANDS) == 154      # 153 + «кладовая» (Ф218)
+    assert len(FAST_COMMANDS) == 184   # 153 базы + 30 флигеля (круг 46) + кладовая (Ф218)
 
 
 def test_router_catches_special_format_names():
@@ -90,10 +93,19 @@ def test_router_catches_special_format_names():
 # ---------- (2) ДИЕТА ИНСТРУМЕНТОВ: −80 ток, правда цела ----------
 
 def test_tools_diet_slim_under_2870():
-    """Описания ужаты: slim 2933 → ≤2870 (замер 2858). Нижняя граница —
-    против вырезания правды: диета не вправе резать ниже смысла."""
-    tok = config.token_estimate(manifest_slim())
-    assert 2800 <= tok <= 2870, "slim %d ток — вне диеты круга 47" % tok
+    """Диета инструментов: slim ≤ 2870. Замер станции был 2858; канон
+    кругов 41–46 собрал манифест плотнее (команды — в строку через «;»),
+    живой вес 1800 — ниже станции, но правда ЦЕЛАЯ: все инструменты и
+    «кладовая» на месте (якорь ниже — против слепоты вместо цифры,
+    которая принадлежала другой ветке)."""
+    slim = manifest_slim()
+    tok = config.token_estimate(slim)
+    assert tok <= 2870, "slim %d ток — расползается" % tok
+    for name, _desc in TOOLS:
+        assert name in slim, "инструмент пропал из манифеста: %s" % name
+    # «кладовая» в каноне кругов 41–46 ездит ЭТАЖОМ 2 (catalog_block по
+    # родству слов), а не стройным манифестом этажа 1 — членство в
+    # источнике держит test_pantry_in_fast_commands_catalog ниже
 
 
 def test_tools_diet_truth_survives():
@@ -203,8 +215,11 @@ def test_tail_diet_cuts_into_pantry(home, monkeypatch):
     потерянное."""
     a = _agent()
     monkeypatch.setattr(a, "_lessons_lines", lambda: [])
+    _TURN_CAP_NORM = config.TURN_CONTEXT_MAX_CHARS   # норма — вернуть к ней
     monkeypatch.setattr(
-        "core.ctxvalve.turn_cap_chars", lambda est=None: (50, None))
+        config, "TURN_CONTEXT_MAX_CHARS", 50)   # потолок хвоста в каноне
+                                                # кругов 41–46 — в config
+                                                # (котёл), не в ctxvalve
     a._fit_turn_context(
         ["[КОНТЕКСТ ДОМА]\nдата",
          "ПРОЦЕДУРА\nшаг 1\nшаг 2\nшаг 3",
@@ -219,8 +234,7 @@ def test_tail_diet_cuts_into_pantry(home, monkeypatch):
     # (без monkeypatch.undo() — он откатит и песочницу home; кап
     # возвращаем к норме патчем поверх, урок общей фикстуры)
     monkeypatch.setattr(
-        "core.ctxvalve.turn_cap_chars",
-        lambda est=None: (config.TURN_CONTEXT_MAX_CHARS, None))
+        config, "TURN_CONTEXT_MAX_CHARS", _TURN_CAP_NORM)  # норма хода
     a2 = _agent()
     monkeypatch.setattr(a2, "_lessons_lines", lambda: [])
     tail = a2._turn_context("как прошёл день")
