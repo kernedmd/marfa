@@ -412,7 +412,12 @@ def test_backup_glob_is_exact(home, monkeypatch):
 # ---------------------------------------------------------------
 
 def test_immutable_core_refused_by_repair(home, monkeypatch):
-    for target in ("safety/guard.py", "core/config.py", "core/repair.py",
+    r"""К11: ядро дома конвейер не патчит даже легально.
+    УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА» (продлён честно): core/config.py
+    СНЯТ с неприкосновенного списка — правится без согласования,
+    границу держит другой закон: имена верхнего уровня (API) —
+    _check_config_api / tests/test_coder_freedom.py."""
+    for target in ("safety/guard.py", "core/repair.py",
                    "tests/test_x.py"):
         out = repair.make_patch(target, "починю стража легально")
         assert "ядро дома" in out, target

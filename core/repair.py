@@ -54,6 +54,7 @@ import hashlib
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
 import threading
@@ -99,6 +100,19 @@ CODER_BLOCK_PROMPT = (
     "одному, синтаксис проверяется после каждого."
 )
 
+# УКАЗ СОЗДАТЕЛЯ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: новый модуль (до 150 строк)
+# Марфа пишет сама — при ЧЁТКОМ ТЗ Архитектора. Кодер пишет С НУЛЯ,
+# страж смотрит на результат тем же законом, что и на правки.
+CODER_NEW_PROMPT = (
+    "Ты — кодер дома Марфа. Тебе дают путь НОВОГО модуля и ТЗ. Создай "
+    "модуль ЦЕЛИКОМ в одном блоке ```python ... ```, без пояснений.\n"
+    "Правила: до 150 строк; докстринг файла — по-русски: что модуль "
+    "делает, кто и когда его зовёт; стиль дома — комментарии "
+    "по-русски; импорты — только стандартная библиотека и то, что уже "
+    "живёт в доме; делай ровно то, что требует ТЗ — не больше и не "
+    "меньше; модуль обязан быть рабочим Python без обрезок."
+)
+
 # К11 аудита-6: у конвейера СВОЙ неприкосновенный список. Страж пускает
 # repair в тело дома (замок immutable — для рук; у ремонта бэкап и
 # дым-тест), значит сам repair обязан отказываться от ядра: кодер 7B,
@@ -107,9 +121,13 @@ CODER_BLOCK_PROMPT = (
 # отказник в repair. К7 туда же: тесты не патчит кодер — иначе мозг
 # прописывает себе оракул исполнения (tests/test_x.py с кодом на
 # уровне модуля исполняется прогоном pytest).
+# УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: core/config.py СНЯТ с этого списка —
+# правится без согласования (порты, пути, параметры модели — значения);
+# граница теперь ДРУГАЯ: набор имён верхнего уровня (API) —
+# неприкосновенен, закон держит _check_config_api ниже: убрать константу
+# или добавить новую — уже архитектурное решение, не правка.
 REPAIR_IMMUTABLE = (
     "safety/",                # страж и журнал аудита
-    "core/config.py",         # граница дома
     "core/creator_gate.py",   # калитка слова Создателя
     "core/hands.py",          # руки — инструмент, не цель патча
     "core/repair.py",         # сам конвейер
@@ -594,6 +612,72 @@ def _check_patch(path: Path, code: str) -> None:
         raise ValueError("СТРАЖ (regex): %s" % v.reason)
 
 
+# ---------------------------------------------------------------
+# УКАЗ СОЗДАТЕЛЯ 08.12 «ТРИ СВОБОДЫ КОДЕРА», свобода 3: core/config.py
+# правится БЕЗ согласования — порты, пути, параметры модели — ЗНАЧЕНИЯ.
+# Граница — API: набор имён верхнего уровня (константы, функции,
+# классы). Убрать константу, добавить новую, переименовать — уже
+# другой дом: это архитектурное решение, за Архитектором. Истину
+# говорит AST, не пересказ LLM (гейт §5).
+# ---------------------------------------------------------------
+
+def _api_names(src: str) -> set:
+    """Имена верхнего уровня — API модуля: присваивания (константы),
+    def/class. Вложенное и локальное — не API: значения в теле
+    функции меняются свободно."""
+    import ast
+    out: set = set()
+    try:
+        tree = ast.parse(src or "")
+    except SyntaxError:
+        return out
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef,
+                             ast.ClassDef)):
+            out.add(node.name)
+        elif isinstance(node, ast.Assign):
+            for t in node.targets:
+                if isinstance(t, ast.Name):
+                    out.add(t.id)
+                elif isinstance(t, (ast.Tuple, ast.List)):
+                    for el in t.elts:
+                        if isinstance(el, ast.Name):
+                            out.add(el.id)
+        elif isinstance(node, ast.AnnAssign) and isinstance(node.target,
+                                                           ast.Name):
+            out.add(node.target.id)
+    return out
+
+
+def _check_config_api(target: Path, code: str,
+                      old_src: "Optional[str]" = None) -> None:
+    """Закон свободы 3: цель — core/config.py ⟹ набор имён верхнего
+    уровня НЕ меняется (значения — можно). Поднимает ValueError с
+    человеческим перечнем новых/ушедших имён. Не-config — мимо."""
+    try:
+        rel = (target.resolve()
+               .relative_to(Path(config.HOME_DIR).resolve())).as_posix()
+    except (ValueError, OSError):
+        return
+    if rel.lower() != "core/config.py":
+        return
+    if old_src is None:
+        old_src = _read_capped(target) if target.is_file() else ""
+    old_names = _api_names(old_src)
+    new_names = _api_names(code)
+    added = new_names - old_names
+    gone = old_names - new_names
+    if added or gone:
+        raise ValueError(
+            "правка core/config.py меняет API дома: новые имена (%s), "
+            "ушедшие (%s) — это архитектурное решение, не правка. Мне "
+            "можно без согласования менять только ЗНАЧЕНИЯ существующих "
+            "констант (порты, пути, параметры модели); новый орган или "
+            "смена контракта — за Архитектором"
+            % (", ".join(sorted(added)[:6]) or "нет",
+               ", ".join(sorted(gone)[:6]) or "нет"))
+
+
 # Ф167 «КОД-ПАТЧ ГОВОРИТ ЧЕЛОВЕЧЕСКИ» (круг 27, живой лог дня-16):
 # «А ты сможешь себя починить?» — мозг повёл кодера патчить МОДЕЛЬ
 # горла v5_6_ru.pt (140 МБ) и уронил ход об 2 МБ-лимит чтения:
@@ -922,6 +1006,9 @@ def make_patch(path_str: str, requirement: str) -> str:
                                  "обязан сохранять существующие; скажи "
                                  "точнее, что именно менять"
                                  % ", ".join(sorted(gone)[:6]))
+            # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: config.py — значения без
+            # согласования; имена верхнего уровня (API) — закон
+            _check_config_api(p, code, src)
         if src and code.strip() == src.strip():
             raise ValueError("кодер вернул файл БЕЗ ИЗМЕНЕНИЙ — требование "
                              "не выполнено (скажи точнее, что именно менять)")
@@ -969,6 +1056,125 @@ def make_patch(path_str: str, requirement: str) -> str:
         return "\n".join(lines + [str(e), release()])
     except Exception as e:
         _log({"path": str(p), "requirement": req_clean, "ok": False,
+              "error": str(e)})
+        _lesson("кодер-ошибка", str(e))
+        return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
+
+
+def create_module(path_str: str, tz: str) -> str:
+    """УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА», свобода 1: НОВЫЙ модуль — сама.
+
+    До CODER_NEW_MODULE_LINES строк (core/voice.py, core/emotions.py),
+    при ЧЁТКОМ ТЗ Архитектора/Создателя. Конвейер тот же, что у починки:
+    кодер пишет → страж → патч в песочницу → «примени патч N» с бронёй
+    (py_compile, старт-проверка web\\app.py, тесты, автоОткат). После
+    создания — py_compile (буквально, файлом в песочнице); копия
+    создания живёт в песочнице патча — это бэкап нового модуля: откат
+    убирает файл, дом как до рождения (С5 — симметрия автоОтката)."""
+    tz = (tz or "").strip().strip(",;:.! ")
+    path_str = (path_str or "").strip()
+    if not path_str or not tz:
+        return ("создать какой модуль? Формат: «создай модуль <файл>: "
+                "<ТЗ>», например: «создай модуль core/emotions.py: орган "
+                "чувств по фактам дома, feelings() — строка состояния»")
+    if len(tz) < config.CODER_TZ_MIN_CHARS:
+        return ("ТЗ нечёткое (%d симв. — минимум %d): скажи, что модуль "
+                "делает — кто зовёт, вход, выход. Заглушка — не ТЗ"
+                % (len(tz), config.CODER_TZ_MIN_CHARS))
+    try:
+        p = guard.resolve_path(path_str)
+        guard.enforce(guard.check_path(p), {"tool": "module_create"})
+    except PermissionError as e:
+        return ("СТРАЖ не пустил: %s\nПуть нового модуля — с подпапкой "
+                "дома: «создай модуль core/<имя>.py: <ТЗ>»" % e)
+    if p.suffix.lower() != ".py":
+        return ("новый модуль — .py-файл, а %s — нет. Формат: «создай "
+                "модуль core/<имя>.py: <ТЗ>»" % p.name)
+    # К11: ядро дома (страж, калитка, руки, сам конвейер, тесты) —
+    # не место для новых модулей кодера; config.py — только значения,
+    # а новый модуль в core/ — обычная свобода (указ 08.12)
+    imm = _immutable_refusal(p)
+    if imm is not None:
+        _log({"path": str(p), "tz": "(скрыто)", "ok": False,
+              "note": "immutable-цель"})
+        return imm
+    if p.is_file():
+        return ("файл %s уже есть — это правка, не создание: скажи "
+                "«почини %s: <что сделать>», конвейер тот же с бронёй"
+                % (p.name, _typed_path(p) or p.name))
+    req_clean = tz
+    try:
+        if not guard.check_secrets(tz).allowed():
+            req_clean = "(ТЗ содержит секрет — в лог не пишем)"
+    except Exception:
+        pass
+    lines = ["КОДЕР — ТЗ на новый модуль: %s" % tz,
+             "файл: %s (новый, до %d строк)"
+             % (p, config.CODER_NEW_MODULE_LINES)]
+    try:
+        # эфир: VRAM-танец — то же долгое действие дома, что у починки
+        progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, "
+                       "это десятки секунд…")
+        ok, note = ensure_server()
+        if not ok:
+            _log({"path": str(p), "tz": req_clean, "ok": False,
+                  "note": note})
+            return "КОДЕР не поднялся: %s" % note
+        lines.append(note)
+        progress.stage("кодер печатает новый модуль по ТЗ (до %d строк)…"
+                      % config.CODER_NEW_MODULE_LINES)
+        prompt = (CODER_NEW_PROMPT + "\n\nЦЕЛЬ (НОВЫЙ ФАЙЛ): " + str(p) +
+                  "\n\nТЗ:\n" + tz + "\n")
+        answer = _ask_coder(prompt)
+        code = _extract_code(answer)
+        _check_patch(p, code)
+        n_lines = len(code.splitlines())
+        if n_lines > config.CODER_NEW_MODULE_LINES:
+            raise ValueError(
+                "модуль вышел на %d строк — потолок новых модулей %d "
+                "(указ Создателя). Скажи ТЗ ýже: один модуль — одна "
+                "задача; орган больше потолка — работа Архитектора"
+                % (n_lines, config.CODER_NEW_MODULE_LINES))
+        d = _next_patch_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        (d / p.name).write_bytes(code.encode("utf-8"))
+        # «после создания — py_compile»: буквально, файлом на диске
+        ok_c, msg_c = _py_compile(d / p.name)
+        if not ok_c:
+            raise ValueError("новый модуль не прошёл py_compile: %s"
+                             % msg_c)
+        diff_text = _build_diff("", code, p.name)
+        _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+        add_n, rem_n = _diff_stats(diff_text)
+        meta = {"target": str(p), "file_name": p.name,
+                "requirement": tz, "new_file": True, "new_module": True,
+                "applied": False, "added": add_n, "removed": rem_n,
+                "mode": "new", "src_lines": 0,
+                "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                "ts": dt.datetime.now().isoformat(timespec="seconds")}
+        _write_meta(d, meta)
+        _log({"path": str(p), "tz": req_clean, "ok": True,
+              "patch": str(d), "mode": "new", "sha256": meta["sha256"]})
+        _lesson("кодер-модуль", "%s (%d строк): %s"
+                % (p.name, n_lines, req_clean[:200]))
+        own = ("; мне можно самой — «внедри патч %s» (с резолюцией)"
+               % d.name
+               if self_write_resolution() is not None else "")
+        return "\n".join(lines + [
+            "модуль написан: %d строк из %d. Синтаксис: OK (py_compile)."
+            % (n_lines, config.CODER_NEW_MODULE_LINES),
+            "Резервная копия создания: %s" % (d / p.name),
+            "патч №%s ГОТОВ — применить: «примени патч %s» (броня: "
+            "старт-проверка web\\app.py, тесты, красное — автоОткат)%s"
+            % (d.name, d.name, own),
+            release()])
+    except ValueError as e:
+        _log({"path": str(p), "tz": req_clean, "ok": False,
+              "error": str(e)})
+        _lesson("кодер-брак", str(e))
+        return "\n".join(lines + [str(e), release()])
+    except Exception as e:
+        _log({"path": str(p), "tz": req_clean, "ok": False,
               "error": str(e)})
         _lesson("кодер-ошибка", str(e))
         return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
@@ -1260,6 +1466,78 @@ def _patch_dir(n: int) -> Optional[Path]:
     return d if d.is_dir() else None
 
 
+# ---------------------------------------------------------------
+# УКАЗ СОЗДАТЕЛЯ 08.12 «ТРИ СВОБОДЫ КОДЕРА», свобода 2: после любой
+# правки дом обязан СТАРТОВАТЬ — «python web\app.py» на 10 секунд.
+# Живая панель держит свой порт: вторая копия старт-проверки встаёт на
+# СВОБОДНЫЙ порт через переменную среды (web/app.py её понимает);
+# импорты дома читаются с диска — патченые модули видны проверке.
+# ---------------------------------------------------------------
+
+def _free_port() -> int:
+    """Свободный порт на 127.0.0.1 — старт-проверка не спорит с живой
+    панелью за адрес."""
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    return port
+
+
+def _spawn_web_smoke(port: int) -> subprocess.Popen:
+    """«python web\\app.py» старт-проверки: cwd — дом, порт — переменной
+    среды; вывод собирается, дерево гасится снаружи."""
+    env = dict(os.environ)
+    env[config.CODER_SMOKE_PORT_ENV] = str(port)
+    return subprocess.Popen(
+        [sys.executable, "web/app.py"], cwd=str(config.HOME_DIR),
+        env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        text=True, encoding="utf-8", errors="replace")
+
+
+def _startup_check() -> tuple:
+    """(можно жить, честный отчёт) старт-проверки web\\app.py.
+
+    Умер раньше окна или упал — красный: автоОткат + отчёт
+    Архитектору (непроверенный старт = не применённый патч). Дожил до
+    конца окна — зелёный: гасим (задача — старт, не служба). web\\app.py
+    в доме нет (тестовые дома) — честный пропуск, не тишина: старт
+    смотрят оставшиеся проверки (тесты модуля). Не смогла запустить
+    САМА проверка — тоже красный: консервативный закон, броня не
+    молчит, когда не смогла посмотреть."""
+    if not (Path(config.HOME_DIR) / "web" / "app.py").is_file():
+        return True, ("старт-проверка пропущена: web\\app.py в этом доме "
+                      "нет — старт смотрят тесты модуля")
+    t0 = time.monotonic()
+    port = _free_port()
+    try:
+        proc = _spawn_web_smoke(port)
+    except OSError as e:
+        return False, ("старт-проверка не смогла запуститься: %s — считаю "
+                       "провалом (непроверенный старт = не применённый "
+                       "патч); расскажи архитектору" % e)
+    deadline = t0 + config.CODER_STARTUP_CHECK_SEC
+    try:
+        while time.monotonic() < deadline:
+            rc = proc.poll()
+            if rc is not None:
+                out = ""
+                try:
+                    if proc.stdout:
+                        out = proc.stdout.read() or ""
+                except (OSError, ValueError):
+                    out = ""
+                tail = "\n".join((out or "").splitlines()[-6:])
+                return False, ("web\\app.py умер на старте (код %s, "
+                               "%.1f c):\n%s"
+                               % (rc, time.monotonic() - t0, tail))
+            time.sleep(0.25)
+        return True, ("старт-проверка зелёная: web\\app.py прожил %d c — "
+                      "дом стартует" % config.CODER_STARTUP_CHECK_SEC)
+    finally:
+        _kill_tree(proc)
+
+
 def _red_rollback(n: int, d: Path, target: Path, report: str, why: str,
                   verb: str = "ПРИМЕНЁН", log_key: str = "apply",
                   lesson: str = "применение") -> str:
@@ -1351,8 +1629,17 @@ def apply_patch(n: int) -> str:
             _check_patch(target, code)
         except ValueError as e:
             return "патч №%d не применяется: %s" % (n, e)
-        # эфир: применение с бронёй — долгое действие (тесты после патча)
-        progress.stage("применяю патч №%d: бэкап → запись → тесты…" % n)
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: config.py — значения можно,
+        # API (имена верхнего уровня) — нет; сверка с СЕГОДНЯШНИМ
+        # файлом на диске (мог измениться с написания патча)
+        try:
+            _check_config_api(target, code)
+        except ValueError as e:
+            return "патч №%d не применяется: %s" % (n, e)
+        # эфир: применение с бронёй — долгое действие (старт-проверка
+        # и тесты после патча)
+        progress.stage("применяю патч №%d: бэкап → запись → старт-проверка"
+                      " → тесты…" % n)
         try:
             if target.is_file():
                 # бэкап — байт-в-байт: write_text на Windows удваивал
@@ -1375,6 +1662,13 @@ def apply_patch(n: int) -> str:
         if not ok_c:
             return _red_rollback(n, d, target, msg_c,
                                  "синтаксис после правки красный")
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: python web\app.py на 10 секунд
+        # — дом обязан СТАРТОВАТЬ после любой правки. Упал на старте —
+        # автоОткат + отчёт Архитектору (броня одна для всех, Ф155).
+        ok_w, msg_w = _startup_check()
+        if not ok_w:
+            return _red_rollback(n, d, target, msg_w,
+                                 "старт дома после правки красный")
         ok, report = _smoke_test(target)
         ran_pytest = report.startswith("pytest")
         if not ok:
@@ -1386,13 +1680,15 @@ def apply_patch(n: int) -> str:
         meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
         _write_meta(d, meta)
         _log({"apply": n, "target": str(target), "ok": True,
-              "smoke": report[:200]})
+              "startup": msg_w[:120], "smoke": report[:200]})
         _lesson("кодер-применение", "%s -> %s" % (n, target.name))
         # УКАЗ 08.12: отчёт правки — в форме указа Создателя
         changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
         ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
-                "Резервная копия: %s"
+                "Старт web\\app.py: %s. Резервная копия: %s"
                 % (changed, target.name,
+                   ("OK (прожил %d c)" % config.CODER_STARTUP_CHECK_SEC
+                    if "зелёная" in msg_w else msg_w),
                    str(d / ("backup_" + target.name))
                    if (d / ("backup_" + target.name)).is_file()
                    else "не нужна — файл новый"))
@@ -1649,8 +1945,15 @@ def self_apply(n: int) -> str:
             _check_patch(target, code)
         except ValueError as e:
             return "патч №%d не внедряется: %s" % (n, e)
-        # эфир: внедрение — долгое действие (дым-тест гоняет тесты модуля)
-        progress.stage("внедряю патч №%d: бэкап → запись → дым-тест…" % n)
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: config.py — значения можно,
+        # API — нет; сверка с СЕГОДНЯШНИМ файлом на диске
+        try:
+            _check_config_api(target, code)
+        except ValueError as e:
+            return "патч №%d не внедряется: %s" % (n, e)
+        # эфир: внедрение — долгое действие (старт-проверка и тесты)
+        progress.stage("внедряю патч №%d: бэкап → запись → "
+                      "старт-проверка → дым-тест…" % n)
         try:
             if target.is_file():
                 # бэкап — байт-в-байт: write_text на Windows удваивал
@@ -1672,6 +1975,15 @@ def self_apply(n: int) -> str:
                                  "синтаксис после правки красный",
                                  verb="ВНЕДРЁН", log_key="self_apply",
                                  lesson="самовнедрение")
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: python web\app.py на 10 секунд —
+        # и для Себя тот же закон: упал старт — автоОткат + отчёт
+        # Архитектору (зеркало apply_patch, броня одна для всех)
+        ok_w, msg_w = _startup_check()
+        if not ok_w:
+            return _red_rollback(n, d, target, msg_w,
+                                 "старт дома после правки красный",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
         ok, report = _smoke_test(target)
         ran_pytest = report.startswith("pytest")
         if not ok:
@@ -1686,13 +1998,15 @@ def self_apply(n: int) -> str:
         meta["self_applied"] = True
         _write_meta(d, meta)
         _log({"self_apply": n, "target": str(target), "ok": True,
-              "smoke": report[:200]})
+              "startup": msg_w[:120], "smoke": report[:200]})
         _lesson("самовнедрение", "%s -> %s" % (n, target.name))
         # УКАЗ 08.12: отчёт правки — в форме указа Создателя
         changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
         ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
-                "Резервная копия: %s"
+                "Старт web\\app.py: %s. Резервная копия: %s"
                 % (changed, target.name,
+                   ("OK (прожил %d c)" % config.CODER_STARTUP_CHECK_SEC
+                    if "зелёная" in msg_w else msg_w),
                    str(d / ("backup_" + target.name))
                    if (d / ("backup_" + target.name)).is_file()
                    else "не нужна — файл новый"))

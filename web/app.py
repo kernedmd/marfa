@@ -13,6 +13,7 @@ from pathlib import Path
 
 import datetime as dt
 import json
+import os
 import time
 
 from flask import Flask, Response, jsonify, request, stream_with_context
@@ -27,7 +28,14 @@ from sensors.monitor import RAMMonitor
 from web.markdown_render import to_safe_html
 
 app = Flask(__name__)
-PORT_WEB = config.PORT_WEB
+# УКАЗ СОЗДАТЕЛЯ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: после любой правки конвейер
+# ремонта поднимает ВТОРУЮ копию панели на 10 секунд — «python
+# web\app.py» — и проверяет старт дома. Живая панель держит свой порт,
+# поэтому старт-проверка передаёт СВОБОДНЫЙ порт переменной среды
+# (config.CODER_SMOKE_PORT_ENV); без переменной панель живёт на
+# config.PORT_WEB, как прежде, — контракт и API не меняются.
+PORT_WEB = int(os.environ.get(config.CODER_SMOKE_PORT_ENV) or 0) \
+    or config.PORT_WEB
 DIALOGS = DialogStore()          # №10/№11: память разговора живёт в доме
 
 # №27 «тихий час»: резолюция тишины переживает рестарт панели —
