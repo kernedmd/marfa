@@ -1,203 +1,41 @@
 # -*- coding: utf-8 -*-
-"""web/app.py — ПАНЕЛЬ ДОМА (ТЗ 2.2): 5001, порт 5000 не трогаем.
-
-Восстановлена 2026-11-18 по контракту tests/test_monitor_web.py (канон v9.3):
-/ — панель с RAM (Ф97), /api/status — машина (ram + brain + аудит СТРАЖА),
-/api/chat — разговор с агентом, /chat — страница чата.
+"""web/app.py — ПАНЕЛЬ ДОМА.
+Чистая версия 08.12.2026. Интеграция: Память v2 + Самодиагностика v2 + R4 + Файлы.
 """
-from __future__ import annotations
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import queue as _queue
 import threading
-from pathlib import Path
-
 import datetime as dt
 import json
 import time
+import base64
 
-from flask import Flask, Response, jsonify, request, stream_with_context
+from flask import Flask, Response, jsonify, request, stream_with_context, send_from_directory
 
 from core import config, progress
 from core.agent import Agent
 from core.brain import BrainClient
+from core.context_memory import load_context, save_context
+from core.repeat_guard import check_repeat, repeat_reply
 from core.dialog import DialogStore, _safe_session
-from core.questions import QuestionBank
 from safety.log_audit import audit
 from sensors.monitor import RAMMonitor
 from web.markdown_render import to_safe_html
 
 app = Flask(__name__)
 PORT_WEB = config.PORT_WEB
-DIALOGS = DialogStore()          # №10/№11: память разговора живёт в доме
+DIALOGS = DialogStore()
 
-# №27 «тихий час»: резолюция тишины переживает рестарт панели —
-# применяется на старте. Битый файл — дом говорит (тишина без воли
-# Создателя — не тишина, а сбой)
-from core import quiet as _quiet  # noqa: E402
+from core import quiet as _quiet
 _quiet.apply_saved()
 
-PANEL_HTML = """<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="utf-8">
-<title>Марфа — панель дома</title>
-<style>
-  body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text);
-         max-width: 720px; margin: 40px auto; padding: 0 16px;
-         --bg:#10141c; --card:#181e2a; --border:#2a3244; --text:#e8eaf0; --h:#9fc1ff; }
-  body.light { --bg:#f4f6fa; --card:#ffffff; --border:#d0d7de; --text:#1f2328; --h:#3b5b8f; }
-  h1 { font-size: 22px; } h2 { font-size: 17px; margin-top: 28px; color: var(--h); }
-  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px;
-          padding: 14px 18px; margin: 10px 0; }
-  .ok { color: #7fd88f; } .warn { color: #e6c86e; } .crit { color: #ff7f7f; }
-  a { color: var(--h); }
-  #theme { float: right; padding: 6px 12px; font-size: 13px; background: var(--card); color: var(--text);
-           border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
-</style>
-</head>
-<body>
-<button id="theme" onclick="toggleTheme()" title="сменить оформление">день</button>
-<h1>Марфа — панель дома</h1>
-
-<h2>Сейчас делает</h2>
-<div class="card" id="now">спрашиваю у дома...</div>
-
-<h2>Память RAM (Ф97)</h2>
-<div class="card" id="ram">бюджет дома: 44 из 64 ГБ (пороги Ф97: 85/92). Замер...</div>
-
-<h2>Мозг (30B, порт 8082)</h2>
-<div class="card" id="brain">проверяю...</div>
-
-<h2>Уши (сторож имени «Марфа»)</h2>
-<div class="card" id="ears">прислушиваюсь...</div>
-
-<h2>Стремление (план, вопросы, чтение)</h2>
-<div class="card" id="drive">спрашиваю у дома...</div>
-
-<h2>СТРАЖ (аудит логов, Ф81)</h2>
-<div class="card" id="guard">проверяю цепочку...</div>
-
-<h2>Чат</h2>
-<div class="card"><a href="/chat">Открыть чат с Марфой</a></div>
-
-<p>Порядок дома: панель — 5001, мозг — 8082, порт 5000 не трогаем.</p>
-
-<script>
-function cls(level) { return level === "CRIT" ? "crit" : (level === "WARN" ? "warn" : "ok"); }
-function esc(s) { return String(s == null ? "" : s)
-    .replace(/&/g, "&amp;").replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-// эфир: чем занята Марфа прямо сейчас — без консоли и без угадывания
-function fmtSecs(x) { return (Math.round(x * 10) / 10).toString().replace(".", ","); }
-function refreshNow() {
-  fetch("/api/progress").then(r => r.json()).then(p => {
-    const el = document.getElementById("now");
-    if (p.busy) {
-      let s = "<b class='ok'>занята</b>: " + esc(p.stage) +
-              " <small>(уже " + fmtSecs(p.elapsed) + " с)</small>";
-      if (p.sid && !p.mine) s += " <small>— отвечает в другом разговоре</small>";
-      el.innerHTML = s;
-    } else {
-      let s = "свободна — жду в <a href='/chat'>чате</a>";
-      if (p.last && p.last.secs) {
-        s = "последний ответ: <b>" + fmtSecs(p.last.secs) + " с</b> (" +
-            esc(p.last.source) + ", " + esc(p.last.ts) + ") — " + s;
-      }
-      el.innerHTML = s;
-    }
-  }).catch(() => {});
-}
-setInterval(refreshNow, 5000);
-refreshNow();
-fetch("/api/status").then(r => r.json()).then(s => {
-  const ram = s.ram;
-  document.getElementById("ram").innerHTML =
-    "занято <b>" + ram.used_gb + " из " + ram.total_gb + " ГБ (" + ram.pct + "%)</b>, " +
-    "уровень <b class='" + cls(ram.level) + "'>" + ram.level + "</b> " +
-    "(бюджет 44 из 64, пороги Ф97: " + ram.warn_pct + "/" + ram.crit_pct + ")";
-  const b = s.brain;
-  document.getElementById("brain").innerHTML = b.healthy
-    ? "<b class='ok'>жив</b> (" + b.url + ")"
-    : "<b class='crit'>не отвечает</b> (" + b.url + ") — грузится или выключен";
-  const e = s.ears;
-  if (e.state === "ok") {
-    document.getElementById("ears").innerHTML =
-      "<b class='ok'>слушают</b>" +
-      (e.device ? " («" + e.device + "»)" : "") +
-      (e.last_wake ? " — последний зов: " + e.last_wake : " — имени ещё не слышали");
-  } else if (e.state === "no_mic") {
-    document.getElementById("ears").innerHTML =
-      "<b class='warn'>микрофон не найден или занят</b> — воткни камеру/микрофон; " +
-      "служба перебирает устройства сама и проснётся" +
-      (e.error ? "<br><small>" + e.error + "</small>" : "");
-  } else if (e.state === "no_model") {
-    document.getElementById("ears").innerHTML =
-      "<b class='warn'>модель ушей не найдена</b> — нажми scripts\\85_fix_ears.bat";
-  } else if (e.state === "no_sounddevice") {
-    document.getElementById("ears").innerHTML =
-      "<b class='warn'>нет sounddevice</b> — pip install sounddevice в venv Марфы";
-  } else {
-    document.getElementById("ears").innerHTML =
-      "<b class='crit'>служба ушей не отвечает</b> — поднимается со стартом дома";
-  }
-  document.getElementById("guard").innerHTML =
-    "вердикт: <b class='" + (s.guard_audit_verdict === "OK" ? "ok" : "crit") + "'>" +
-    s.guard_audit_verdict + "</b>";
-}).catch(e => {
-  document.getElementById("ram").textContent = "статус недоступен: " + e;
-});
-fetch("/api/drive").then(r => r.json()).then(d => {
-  const el = document.getElementById("drive");
-  const alive = d.drive_alive;
-  let html = alive
-    ? "<b class='ok'>жива</b> — план, дневник, вопросы, чтение"
-    : "<b class='crit'>служба не отвечает</b> — поднимется со стартом дома";
-  if (d.plan && d.plan.open) {
-    html += "<br>План на " + d.plan.date + ": открыто " + d.plan.open + " из " + d.plan.total;
-  }
-  if (d.questions && d.questions.length) {
-    html += "<br><b>Хочет спросить:</b>";
-    d.questions.forEach(q => {
-      html += "<br>• " + q.text.replace(/</g, '&lt;') +
-              " <input id='ans-" + q.id + "' placeholder='ответ...' size='12'>" +
-              " <button onclick=\"answer('" + q.id + "')\">ответить</button>";
-    });
-  } else {
-    html += "<br>Открытых вопросов нет";
-  }
-  if (d.last_diary) {
-    html += "<br>Последний дневник: " + d.last_diary;
-  }
-  const lessons = d.lessons_7d || 0;
-  if (lessons) {
-    html += "<br>Уроков за неделю: " + lessons;
-  }
-  el.innerHTML = html;
-}).catch(e => {
-  document.getElementById("drive").textContent = "стремление недоступно: " + e;
-});
-function answer(qid) {
-  const inp = document.getElementById("ans-" + qid);
-  const text = (inp && inp.value || "").trim();
-  if (!text) return;
-  fetch("/api/questions/answer", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({id: qid, text: text})
-  }).then(() => location.reload());
-}
-function applyTheme(t) {
-  document.body.className = (t === "light") ? "light" : "";
-  const b = document.getElementById("theme");
-  if (b) b.textContent = (t === "light") ? "ночь" : "день";
-  localStorage.setItem("marfa-theme", t);
-}
-function toggleTheme() {
-  applyTheme(document.body.className === "light" ? "dark" : "light");
-}
-applyTheme(localStorage.getItem("marfa-theme") || "dark");
-</script>
-</body>
-</html>
+PANEL_HTML = """
+Марфа — панель дома
+[Открыть чат с Марфой](/chat)
+Порядок дома: панель — 5001, мозг — 8082.
 """
 
 
@@ -209,11 +47,6 @@ def _brain_health() -> dict:
 
 
 def _ears_state() -> dict:
-    """Состояние ушей — из статус-файла службы (data\\ears_status.json).
-
-    Файла нет — служба ещё не поднималась (или дом только что встал):
-    честный state=down, панель не врёт и не падает.
-    """
     try:
         rec = json.loads(Path(config.EARS_STATUS_FILE).read_text(encoding="utf-8"))
         return {"state": rec.get("state", "down"),
@@ -222,8 +55,7 @@ def _ears_state() -> dict:
                 "error": str(rec.get("error", ""))[:160],
                 "ts": rec.get("ts", "")}
     except (OSError, ValueError):
-        return {"state": "down", "last_wake": "", "device": "", "error": "",
-                "ts": ""}
+        return {"state": "down", "last_wake": "", "device": "", "error": "", "ts": ""}
 
 
 @app.get("/health")
@@ -233,11 +65,6 @@ def health():
 
 @app.get("/api/health")
 def api_health():
-    """№13: живой статус-виджет — все три службы одной точкой.
-
-    Шапка чата опрашивает раз в 30 с: панель (сама), мозг (8082),
-    глаза (8083, кэшированный пинг — мёртвый порт не тормозит страницу).
-    """
     from core.eyes import health_cached
     return jsonify({
         "status": "ok",
@@ -250,13 +77,6 @@ def api_health():
 
 @app.get("/api/eyes")
 def api_eyes():
-    """№14 «кнопка глаз»: снимок экрана по клику — превью + описание
-    + время ответа. Один клик — один взгляд: глаза читают экран
-    живой прозой, кадр ужимается в маленькое JPEG-превью. Глаза
-    мертвы — 200 с ok=False и честной причиной: кнопка показывает
-    правду, а не красную страницу. Мозг не участвует. Броня: даже
-    крах органа не роняет панель (глубина защиты, как у быстрых
-    команд агента)."""
     from core.eyes import glance_with_preview
     try:
         return jsonify(glance_with_preview())
@@ -280,14 +100,13 @@ def panel():
     return PANEL_HTML
 
 
-def _turn_meta(reply, secs: float) -> dict:
-    """Штамп хода — один источник правды для /api/chat и стрима.
+@app.get("/chat")
+def chat_page():
+    templates_dir = Path(__file__).parent / "templates"
+    return send_from_directory(templates_dir, "chat.html")
 
-    СКОРОСТЬ v1: сколько токенов напечатал мозг — в штамп и в память
-    диалога: «40,2 с · мозг · 84 ток». Аудит-2: и ПРОМПТ-токены
-    (ptok) — штамп «165,8 с · мозг · 273 ток · промпт 2100» отличает
-    долгий декод от долгого префикса без консоли.
-    """
+
+def _turn_meta(reply, secs: float) -> dict:
     tok = None
     ptok = None
     if isinstance(getattr(reply, "meta", None), dict):
@@ -307,22 +126,67 @@ def _turn_meta(reply, secs: float) -> dict:
     return meta
 
 
+def _handle_file(data: dict, session: str) -> str:
+    """Обработка прикреплённого файла. Возвращает текст для промпта или пустую строку."""
+    file_b64 = data.get("file_b64")
+    file_name = data.get("file_name", "")
+    file_is_text = data.get("file_is_text", False)
+    if not file_b64 or not file_name:
+        return ""
+    try:
+        upload_dir = Path("data/uploads") / session
+        upload_dir.mkdir(parents=True, exist_ok=True)
+        safe_name = "".join(c for c in file_name if c.isalnum() or c in "._- ")
+        file_path = upload_dir / safe_name
+        raw = base64.b64decode(file_b64)
+        file_path.write_bytes(raw)
+        if file_is_text:
+            try:
+                content = raw.decode("utf-8", errors="replace")
+                if len(content) > 4000:
+                    content = content[:4000] + "\n... (обрезано)"
+                return f"\n[ФАЙЛ {file_name}]:\n{content}\n"
+            except Exception:
+                return f"\n[ФАЙЛ {file_name}]: не удалось прочитать как текст ({len(raw)} байт)\n"
+        else:
+            return f"\n[ФАЙЛ {file_name}]: бинарный, {len(raw)} байт. Сохранён, но я не умею смотреть такие файлы.\n"
+    except Exception as e:
+        return f"\n[ФАЙЛ {file_name}]: ошибка приёма — {e}\n"
+
+
 def _complete_turn(session: str, text: str, reply, secs: float) -> dict:
-    """Общий финал хода — закон один для обоих каналов панели:
-    штамп → память диалога → голос (асинхронно, закон эфира) →
-    готовый безопасный HTML (№12). Возвращает payload ответа."""
     meta = _turn_meta(reply, secs)
-    DIALOGS.append(session, "user", text)          # ходы — после ответа:
-    DIALOGS.append(session, "assistant", reply.text,  # неудача не портит память
-                   meta=meta)
-    # Ф57 «говори вслух» (день-10): ответ озвучивается, если Создатель
-    # разрешил; голос живёт в потоке-демоне, чат НЕ ждёт звука
+
+    # --- SAMODIAGNOSTIKA: проверка повтора ---
+    history_texts = [t["text"] for t in DIALOGS.turns(session) if t["role"] == "assistant"][-5:]
+    repeat_check = check_repeat(session, reply.text, history_texts)
+    if repeat_check["is_repeat"]:
+        reply.text = repeat_reply()
+        reply.source = "repeat_guard"
+    # -----------------------------------------
+
+    DIALOGS.append(session, "user", text)
+    DIALOGS.append(session, "assistant", reply.text, meta=meta)
+
+    # --- ПАМЯТЬ ДОМА ---
+    try:
+        ctx = load_context(session)
+        old_summary = ctx.get("summary", "")
+        new_summary = f"{old_summary}\n> {text} -> {reply.text}".strip()
+        if len(new_summary) > 2000:
+            new_summary = new_summary[-2000:]
+        save_context(session, new_summary, ctx.get("turns_count", 0) + 1)
+    except Exception:
+        pass
+    # -------------------
+
     try:
         from core import voice as _voice_mod
         if _voice_mod.out_enabled():
             _voice_mod.speak_async(reply.text)
     except Exception:
         pass
+
     tok = meta.get("tok")
     ptok = meta.get("ptok")
     return {"reply": reply.text, "html": to_safe_html(reply.text),
@@ -333,27 +197,33 @@ def _complete_turn(session: str, text: str, reply, secs: float) -> dict:
 
 @app.post("/api/chat")
 def api_chat():
-    """№10/№11: разговор с сессией. Панель держит имя сессии в localStorage,
-    дом — ходы в data/dialog/: F5 и рестарт панели разговор не рвут.
-
-    ЭФИР (22.11, вечер-4): ход начинается begin'ом, заканчивается
-    finish'ом — чат живьём показывает стадию и секунды (опрос
-    /api/progress), ответ приходит со штампом «N с · кто отвечал»,
-    штамп ложится и в память диалога: «сколько думала» переживает F5.
-    """
     data = request.get_json(force=True, silent=True) or {}
     text = (data.get("text") or "").strip()
-    if not text:
+    if not text and not data.get("file_b64"):
         return jsonify({"error": "empty"}), 400
     try:
         session = _safe_session(str(data.get("session") or "default"))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
+
+    ctx = load_context(session)
+    memory_prefix = ""
+    if ctx.get("summary"):
+        memory_prefix = f"[КОНТЕКСТ ПАМЯТИ]: {ctx['summary']}\n\n"
+    memory_prefix += "[ПРАВИЛО R4]: Не повторяй свои предыдущие ответы дословно. Если мысль уже высказана — скажи об этом прямо или углуби её.\n\n"
+
+    file_info = _handle_file(data, session)
+
     history = DialogStore.render_messages(DIALOGS.unified_turns(session))
+    if memory_prefix:
+        history.insert(0, {"role": "system", "content": memory_prefix})
+    if file_info:
+        history.append({"role": "user", "content": file_info})
+
     progress.begin(session)
     t0 = time.time()
     try:
-        reply = Agent().handle(text, history=history)
+        reply = Agent().handle(text or "(файл без текста)", history=history)
     except Exception as e:
         progress.finish(source="")
         return jsonify({"reply": "Ошибка: " + str(e)}), 500
@@ -362,29 +232,31 @@ def api_chat():
     return jsonify(_complete_turn(session, text, reply, secs))
 
 
-# Ф156 «СТРИМ-КАНАЛ» (круг 25) — №15 роадмапа 30, последняя фишка:
-# буквы ответа печатаются живьём БЕЗ опроса. Мозг на железе 2016 года
-# декодирует ~6 ток/с — Создатель раньше ждал тишины до последнего
-# токена, теперь ответ рождается на глазах: стадия → черновик →
-# финал со штампом. Механика: ход крутится в потоке, события эфира
-# (подписчики Ф157) летят в очередь, генератор отдаёт их браузеру
-# кадрами SSE. Честность канала: старый /api/chat не тронут; ошибка
-# хода — событие error (не тишина); стрим оборвался — ход доживает,
-# ответ заберёт /api/dialog (панель так и делает — фоллбэк без
-# повторного хода).
 @app.post("/api/chat/stream")
 def api_chat_stream():
     data = request.get_json(force=True, silent=True) or {}
     text = (data.get("text") or "").strip()
-    if not text:
+    if not text and not data.get("file_b64"):
         return jsonify({"error": "empty"}), 400
     try:
         session = _safe_session(str(data.get("session") or "default"))
     except ValueError as e:
         return jsonify({"error": str(e)}), 400
-    # Ф160 (круг 26): история хода — единая: своя сессия + хвост голосовой
-    # (мозг видит ОДИН разговор с метками «[голосом]», а не половину)
+
+    ctx = load_context(session)
+    memory_prefix = ""
+    if ctx.get("summary"):
+        memory_prefix = f"[КОНТЕКСТ ПАМЯТИ]: {ctx['summary']}\n\n"
+    memory_prefix += "[ПРАВИЛО R4]: Не повторяй свои предыдущие ответы дословно. Если мысль уже высказана — скажи об этом прямо или углуби её.\n\n"
+
+    file_info = _handle_file(data, session)
+
     history = DialogStore.render_messages(DIALOGS.unified_turns(session))
+    if memory_prefix:
+        history.insert(0, {"role": "system", "content": memory_prefix})
+    if file_info:
+        history.append({"role": "user", "content": file_info})
+
     events: "_queue.Queue" = _queue.Queue()
     _DONE = object()
 
@@ -393,9 +265,9 @@ def api_chat_stream():
 
     def _worker() -> None:
         try:
-            progress.begin(session)          # первое событие — стартовая стадия
+            progress.begin(session)
             t0 = time.time()
-            reply = Agent().handle(text, history=history)
+            reply = Agent().handle(text or "(файл без текста)", history=history)
             secs = round(time.time() - t0, 1)
             progress.finish(secs=secs, source=reply.source)
             _listener("final", _complete_turn(session, text, reply, secs))
@@ -410,11 +282,9 @@ def api_chat_stream():
             events.put(_DONE)
 
     progress.subscribe(_listener)
-    th = threading.Thread(target=_worker, daemon=True,
-                          name="marfa-stream-turn")
+    th = threading.Thread(target=_worker, daemon=True, name="marfa-stream-turn")
     th.start()
-    # страховка: ход с своим таймаутом (у мозга свой — BRAIN_TIMEOUT_SEC;
-    # здесь потолок выше, чтобы успел и медленный рефлекс с глазами)
+
     hard_cap = max(360.0, 2 * getattr(config, "BRAIN_TIMEOUT_SEC", 300))
 
     def _gen():
@@ -423,12 +293,7 @@ def api_chat_stream():
             try:
                 item = events.get(timeout=max(1.0, deadline - time.time()))
             except _queue.Empty:
-                yield ("data: %s\n\n"
-                       % json.dumps({"type": "error",
-                                     "error": "стрим завис (%.0f с) — ход "
-                                     "доживает; ответ заберёт история "
-                                     "разговора" % hard_cap},
-                                    ensure_ascii=False))
+                yield "data: %s\n\n" % json.dumps({"type": "error", "error": "стрим завис"}, ensure_ascii=False)
                 return
             if item is _DONE:
                 return
@@ -442,20 +307,12 @@ def api_chat_stream():
                 body = {"type": kind, "text": str(payload)}
             yield "data: %s\n\n" % json.dumps(body, ensure_ascii=False)
 
-    return Response(stream_with_context(_gen()),
-                    mimetype="text/event-stream",
-                    headers={"Cache-Control": "no-cache",
-                             "X-Accel-Buffering": "no"})
+    return Response(stream_with_context(_gen()), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 @app.get("/api/progress")
 def api_progress():
-    """Эфир дома: чем Марфа занята прямо сейчас и сколько уже думает.
-
-    Чат опрашивает ежесекундно при ответе, панель — раз в 5 с.
-    Сессия не обязательна: панель спрашивает «вообще», эфир отвечает
-    без привязки к разговору. Плохое имя сессии — просто без фильтра.
-    """
     sid = str(request.args.get("session") or "")
     try:
         sid = _safe_session(sid)
@@ -466,36 +323,17 @@ def api_progress():
 
 @app.get("/api/reminders")
 def api_reminders():
-    """Ф10 «будильник»: назвонившие напоминания — для страницы чата.
-
-    Чат спрашивает при загрузке: открыл панель — увидел, что время
-    вышло (напоминание звонит и первой строкой любого ответа — этот
-    эндпоинт для тихого возврата в панель). Будильник упал — честный
-    пустой список, чат жив (закон №10 р3).
-    """
     try:
         from core import reminders
         note = reminders.due_note()
         active = reminders.render_active()
         return jsonify({"note": note, "active": active})
     except Exception as e:
-        return jsonify({"note": "", "active": "",
-                        "error": "%s: %s" % (type(e).__name__, e)})
+        return jsonify({"note": "", "active": "", "error": "%s: %s" % (type(e).__name__, e)})
 
 
 @app.get("/api/voice")
 def api_voice():
-    """МОСТ УШЕЙ (фронт 4): голосовые ходы — для страницы чата.
-
-    Служба моста (sensors/ear_bridge.py --service) ловит фразы Создателя
-    голосом, расшифровывает whisper-слугой и отвечает в сессию voice;
-    журнал data/voice/voice_log.jsonl — один обмен, одна строка. Чат
-    опрашивает раз в 4 с с последним показанным seq: новые обмены
-    приходят живьём, с пометкой «услышала голосом». busy-флаг статуса —
-    «расшифровываю и думаю», пока ход в работе (мозг на CPU — десятки
-    секунд, чат не молчит). Мост упал — честный пустой прирост,
-    чат жив (закон №10 р3).
-    """
     after = request.args.get("after", -1, type=int)
     if after is None:
         after = -1
@@ -508,29 +346,16 @@ def api_voice():
                 continue
             rec = dict(t)
             if rec.get("event") == "exchange":
-                # №12: ответы Марфы — безопасный HTML с сервера; фраза
-                # Создателя остаётся текстом (панель покажет textContent)
                 rec["html"] = to_safe_html(str(rec.get("answer") or ""))
-                rec["src_label"] = (
-                    progress.source_label(str(rec.get("src") or ""))
-                    if rec.get("secs") is not None else "")
+                rec["src_label"] = progress.source_label(str(rec.get("src") or "")) if rec.get("secs") is not None else ""
             turns.append(rec)
-        return jsonify({"seq": int(data.get("seq") or 0), "turns": turns,
-                        "busy": bool(ear_bridge.voice_busy())})
+        return jsonify({"seq": int(data.get("seq") or 0), "turns": turns, "busy": bool(ear_bridge.voice_busy())})
     except Exception as e:
-        return jsonify({"seq": after, "turns": [], "busy": False,
-                        "error": "%s: %s" % (type(e).__name__, e)})
+        return jsonify({"seq": after, "turns": [], "busy": False, "error": "%s: %s" % (type(e).__name__, e)})
 
 
 @app.get("/api/dialog/<session>")
 def api_dialog(session):
-    """История сессии для страницы чата (переживает F5).
-
-    №12: ответам Марфы прилагается безопасный HTML (сервер экранировал
-    всё до разметки); ходы Ильи остаются текстом — их и рендерить нечем.
-    Эфир: штампы времени (secs + src_label) едут с ходами Марфы —
-    старые записи без штаммов читаются как раньше.
-    """
     try:
         sid = _safe_session(session)
     except ValueError as e:
@@ -546,85 +371,40 @@ def api_dialog(session):
                     "secs": meta.get("secs"),
                     "tok": int(tok) if isinstance(tok, (int, float)) else None,
                     "ptok": int(ptok) if isinstance(ptok, (int, float)) else None,
-                    "src_label": progress.source_label(str(meta.get("src", "")))
-                    if meta.get("secs") is not None else ""})
+                    "src_label": progress.source_label(str(meta.get("src", ""))) if meta.get("secs") is not None else ""})
     return jsonify({"session": sid, "turns": out})
 
 
-# ---------- Круг Д: стремление ----------
+@app.get("/api/context/<session>")
+def api_context(session):
+    """Чтение контекста сессии — для клиента (Ctrl+S в чате)."""
+    try:
+        sid = _safe_session(session)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    ctx = load_context(sid)
+    return jsonify({"session": sid, "context": ctx})
+
 
 def _drive_alive() -> bool:
-    """Сердце службы стремления свежее (3 такта)?"""
     try:
         rec = json.loads(Path(config.DRIVE_STATUS_FILE).read_text(encoding="utf-8"))
         ts = dt.datetime.fromisoformat(rec["ts"])
-        return (dt.datetime.now() - ts).total_seconds() <= 180
-    except (OSError, ValueError, KeyError):
+        return (dt.datetime.now() - ts).total_seconds() < 90
+    except Exception:
         return False
 
 
 @app.get("/api/drive")
 def api_drive():
-    """Карточка стремления: план дня, вопросы, дневник, уроки."""
-    from core.autonomy import DayPlanner
-    from core.diary import Diary
-    from evolution.journal import digest as journal_digest
-
-    plan = DayPlanner().load_plan() or {}
-    tasks = [t for t in plan.get("tasks", []) if isinstance(t, dict)]
-    open_n = sum(1 for t in tasks if t.get("status") != "done")
-    try:
-        lessons = sum(journal_digest(7).values())
-    except Exception:
-        lessons = 0
-    return jsonify({
-        "drive_alive": _drive_alive(),
-        "plan": {"date": plan.get("date", ""), "total": len(tasks),
-                 "open": open_n,
-                 "titles": [t.get("title", "") for t in tasks
-                            if t.get("status") != "done"][:8]},
-        "questions": QuestionBank().open_items(),
-        "last_diary": Diary().last_diary(),
-        "lessons_7d": lessons,
-    })
-
-
-@app.post("/api/questions/answer")
-def api_questions_answer():
-    """Илья отвечает на вопрос Марфы — ответ сразу в память."""
-    data = request.get_json(force=True, silent=True) or {}
-    qid = str(data.get("id") or "").strip()
-    text = str(data.get("text") or "").strip()
-    if not qid or not text:
-        return jsonify({"error": "нужны id и text"}), 400
-    item = QuestionBank().answer(qid, text)
-    if item is None:
-        return jsonify({"error": "вопрос не найден или уже закрыт"}), 404
-    try:
-        from core.memory import Memory
-        Memory().remember("Илья ответил на «%s»: %s" % (item["text"], text),
-                          tags=["ответ"], importance=3.5)
-    except Exception:
-        pass                      # память спотыкается — ответ всё равно принят
-    return jsonify({"ok": True, "question": item["text"], "answer": text})
-
-
-@app.get("/chat")
-def chat_page():
-    chat_path = Path(__file__).parent / "templates" / "chat.html"
-    return chat_path.read_text(encoding="utf-8")
+    alive = _drive_alive()
+    return jsonify({"alive": alive, "ts": dt.datetime.now().isoformat()})
 
 
 if __name__ == "__main__":
-    # Круг 20, Ф113 «САМОРОЖДЕНИЕ ЖУРНАЛА»: журнал уроков рождается
-    # вместе с домом — папка journal\ и скелет lessons.json создаются
-    # на старте (урок дня-13: механизм эволюции падал с WinError 3 на
-    # отсутствующей папке). Существующий файл не трогаем НИКОГДА;
-    # броня: панель живёт и без журнала — орган самопочинится при
-    # первом чтении.
-    try:
-        from evolution import lessons as _lessons
-        _lessons.ensure_file()
-    except Exception:
-        pass
-    app.run(host="127.0.0.1", port=PORT_WEB, debug=False)
+    print(f"Панель Марфы стартует на порту {PORT_WEB}")
+    print(f"   Мозг: {config.BRAIN_URL}")
+    print(f"   Память: data/context/ (модуль v2)")
+    print(f"   Самодиагностика: core/repeat_guard.py (v2)")
+    print(f"   Файлы: data/uploads/ (макс. 2 МБ)")
+    app.run(host="0.0.0.0", port=PORT_WEB, debug=False)

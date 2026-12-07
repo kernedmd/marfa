@@ -102,3 +102,4 @@ Write-Host "     :: спросит Username (ваш логин GitHub) и Password (вставьте PAT
 exit 0
 
 
+

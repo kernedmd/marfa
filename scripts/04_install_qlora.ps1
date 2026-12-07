@@ -124,3 +124,4 @@ Set-Marker -Step $step -Note "venv + QLoRA-стек + студент готовы"
 exit 0
 
 
+
