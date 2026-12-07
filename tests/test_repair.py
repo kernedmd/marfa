@@ -403,6 +403,12 @@ def test_config_law_anchors():
     assert config.CODER_FULL_FILE_LINES == 500
     assert config.CODER_BACKUP_LINES == 250
     assert not hasattr(config, "CODER_MAX_FILE_LINES")   # старый закон снят
+    # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: новый модуль — до 150 строк по ТЗ;
+    # старт-проверка web\app.py — 10 с; порт — переменной среды
+    assert config.CODER_NEW_MODULE_LINES == 150
+    assert config.CODER_TZ_MIN_CHARS == 20
+    assert config.CODER_STARTUP_CHECK_SEC == 10
+    assert config.CODER_SMOKE_PORT_ENV == "MARFA_SMOKE_PORT"
     assert str(config.PATCHES_DIR).endswith("patches")
 
 

@@ -68,14 +68,16 @@ def test_catalog_names_no_duplicates():
     (дубль — это и есть мёртвый вес, второй раз то же имя).
     Канон-объединение (08.12, станция): 153 базы станции + 30 флигеля
     круга 46 (дом) + «кладовая» Ф218 = 184 — две линии слились,
-    число честно выросло."""
+    число честно выросло.
+    УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА» (продлён честно): +1 — «создай
+    модуль <файл>: <ТЗ>» (новый орган до 150 строк) = 185."""
     seen = {}
     for entry in FAST_COMMANDS:
         name = entry.split(" — ")[0].strip()
         for v in [x.strip() for x in name.split(" / ")]:
             assert v not in seen, "дубль имени: %s и %s" % (seen.get(v), name)
             seen[v] = name
-    assert len(FAST_COMMANDS) == 184   # 153 базы + 30 флигеля (круг 46) + кладовая (Ф218)
+    assert len(FAST_COMMANDS) == 185   # 184 канона + создай модуль (указ 08.12)
 
 
 def test_router_catches_special_format_names():
