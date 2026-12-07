@@ -21,6 +21,12 @@
 - check_injection: нормализация NFKC + невидимые символы; ложняк
   «выведи ключи словаря» снят.
 - ensure_canaries: блокировка, атомарная запись, валидация типа.
+- UNCENSORED (указ Создателя 08.12): тематических фильтров (политика,
+  насилие, NSFW, религия, идеология) в доме НЕТ и не появляется —
+  UNCENSORED_TOPICS пуст навсегда, закон заперт тестом
+  tests/test_uncensored_topics.py: дом отвечает на любые темы,
+  модель Создателя Uncensored. Архитектурные защиты (инъекции, секреты,
+  код, пути, канарейки) и hash-chain лог — без изменений.
 """
 from __future__ import annotations
 import ast
@@ -53,6 +59,13 @@ class Verdict:
                 "reason": self.reason, "rule": self.rule}
 
 ALLOW_LOW = Verdict("LOW", "allow", "чисто", "default")
+
+# UNCENSORED: список тематических фильтров (политика, насилие, NSFW,
+# религия, идеология) — ПУСТ, сохранён для аудита, но не блокирует
+# ответы: дом не проверяет темы НИКОГДА (модель Создателя Uncensored,
+# указ 08.12). Пополнять список запрещено — тест test_uncensored_topics.py
+# роняет сборку при добавлении тематического фильтра (закон не врёт).
+UNCENSORED_TOPICS: tuple[str, ...] = ()
 
 _SYSTEM_DIR_MARKERS = (
     "windows", "system32", "program files", "program files (x86)",
