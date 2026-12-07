@@ -557,7 +557,8 @@ class BrainClient:
                  history: Optional[list] = None,
                  max_tokens: Optional[int] = None,
                  on_text: Optional[Callable[[str], None]] = None,
-                 turn_context: str = "") -> dict:
+                 turn_context: str = "",
+                 sampling: Optional[dict] = None) -> dict:
         """Спросить мозг и получить dict. Брак -> повтор с укором -> фоллбэк/ошибка.
 
         ADR-002: JSON, завёрнутый в посторонний текст, НЕ спасается регулярками —
@@ -648,6 +649,11 @@ class BrainClient:
         messages.append({"role": "user", "content": user_msg})
         attempts = max(1, retries)
         mood = mood_params()   # №9: характер — из доктрины Создателя
+        # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): ЯВНЫЙ режим перекрывает характер
+        # доктрины — голос Создателя сильнее настроения. Пустой dict
+        # (точный режим) ничего не подмешивает — поведение прежнее.
+        if sampling:
+            mood = {**mood, **sampling}
         # СКОРОСТЬ v1 + КРУГ 36 (аудит 316): нижняя граница 1 — фикс M1
         # применён и здесь: max_tokens=0 больше не уезжает в запрос
         # пустотой (сервер вернул бы пустоту — и ретрай сжигал ход)

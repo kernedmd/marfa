@@ -33,6 +33,17 @@ def home(tmp_path, monkeypatch):
     yield tmp_path
 
 
+def _json_only(monkeypatch):
+    """Эти якоря проверяют МЕХАНИКУ JSON-фоллбэка (ADR-006). На машине
+    с живой ChromaDB Memory уходит в неё, fallback = None — якорь падал
+    AttributeError'ом (живой случай Z440 30.11.2026). Подменяем
+    ChromaBackend исключением: Memory честно откатывается на фоллбэк —
+    как учит её __init__ (except Exception)."""
+    def _boom(*a, **k):
+        raise ImportError("тест: память только на JSON")
+    monkeypatch.setattr("core.memory.ChromaBackend", _boom)
+
+
 # ---------------------------------------------------------------
 # K4: ChromaBackend.add больше не выкидывает links из метаданных
 # ---------------------------------------------------------------
@@ -67,7 +78,8 @@ def test_h10_clean_metadata_empty_is_dict_not_none():
 # K5: created_at/expire_at строкой не роняют recall/compress/_alive
 # ---------------------------------------------------------------
 
-def test_k5_iso_strings_do_not_crash(home):
+def test_k5_iso_strings_do_not_crash(home, monkeypatch):
+    _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
     # запись с ISO-строками — как после импорта/ручной правки.
     # КРУГ 43: даты — ЖИВЫЕ ЧАСЫ (создана месяц назад, жива ещё день):
@@ -89,7 +101,8 @@ def test_k5_iso_strings_do_not_crash(home):
     assert isinstance(stats["compressed"], int)   # не ValueError
 
 
-def test_k5_garbage_timestamp_skipped_not_fatal(home):
+def test_k5_garbage_timestamp_skipped_not_fatal(home, monkeypatch):
+    _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
     mem.fallback.add({"id": "bad1", "text": "мусорная дата про порты",
                       "tags": [], "importance": 1.0,
@@ -111,7 +124,8 @@ def test_k5_ts_helper():
 # H1/M3: точечные запросы вместо полных сканов; link одним проходом
 # ---------------------------------------------------------------
 
-def test_h1_json_find_by_norm_and_legacy(home):
+def test_h1_json_find_by_norm_and_legacy(home, monkeypatch):
+    _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
     mem.remember("точный дедуп по норме")
     # старая запись БЕЗ norm (M8) — дедуп всё равно находит её
@@ -174,7 +188,8 @@ def test_m2_empty_tags_clears(home):
 # M4: compress считает только реально забытые
 # ---------------------------------------------------------------
 
-def test_m4_compress_counts_only_real_forgets(home):
+def test_m4_compress_counts_only_real_forgets(home, monkeypatch):
+    _json_only(monkeypatch)
     mem = Memory(data_dir=home / "data")
     old = dt.datetime(2026, 10, 1).timestamp()
     for i in range(5):
@@ -195,6 +210,7 @@ def test_m4_compress_counts_only_real_forgets(home):
 def test_m13_fallback_writes_lesson_once(home, monkeypatch):
     import core.memory as mem_mod
     monkeypatch.setattr(mem_mod, "_fallback_lesson_done", False)
+    _json_only(monkeypatch)
     lessons = []
     monkeypatch.setitem(__import__("sys").modules, "evolution.journal",
                         __import__("types").SimpleNamespace(

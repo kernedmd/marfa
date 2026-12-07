@@ -138,7 +138,8 @@ def render() -> str:
     КРУГ 41 (№481): закон контекста честен ВШЕСТЕРОМ и картина — тоже:
     котёл (система+хвост) + история + слова Создателя + генерация +
     оверхед шаблона. Прежний отчёт молчал о преамбуле мозга и живом
-    потолке хвоста — Создатель лечил медленность по неполной цифре."""
+    потолке хвоста — Создатель лечил медленность по неполной цифре.
+    """
     lines = ["ВЕС ПРОМПТА:"]
     real = _last_brain_prompt_tokens()
     if real is not None:
@@ -172,15 +173,27 @@ def render() -> str:
     # которую платит сервер; прежде отчёт молчал о них, и Создатель
     # лечил медленность по неполной цифре.
     # КРУГ 41 (№481): закон ВШЕСТЕРОМ — с котлом и словами Создателя.
+    # КРУГ 46: котёл в отчёте — ЖИВОЙ (кран Ф185): сервер назвал 8192 —
+    # котёл сжимается до живого остатка; молчит — номинал закона, его
+    # держит второй замок brain.ask_json. Отчёт не врёт числом.
+    try:
+        from core import ctxvalve as _cv
+        pot_live = _cv.live_pot_tokens()
+        pot_note = (" (живой — кран /props)" if pot_live
+                    < config.PROMPT_TAIL_POT_TOKENS
+                    else " (номинал закона, сервер молчит — кран не знаю)")
+    except Exception:
+        pot_live = int(config.PROMPT_TAIL_POT_TOKENS)
+        pot_note = " (номинал закона)"
     lines.append("закон контекста честен вшестером: котёл (система+хвост) "
-                 "%d + история %d + слова Создателя %d + генерация %d + "
-                 "оверхед шаблона %d = %d <= %d"
-                 % (config.PROMPT_TAIL_POT_TOKENS,
+                 "%d%s + история %d + слова Создателя %d + генерация %d + "
+                 "оверхед шаблона %d = %d из %d живых"
+                 % (pot_live, pot_note,
                     config.HISTORY_BUDGET_TOKENS,
                     config.USER_TEXT_RESERVE_TOKENS,
                     config.GENERATION_BUDGET_TOKENS,
                     config.CHAT_OVERHEAD_TOKENS,
-                    config.PROMPT_TAIL_POT_TOKENS
+                    pot_live
                     + config.HISTORY_BUDGET_TOKENS
                     + config.USER_TEXT_RESERVE_TOKENS
                     + config.GENERATION_BUDGET_TOKENS
@@ -205,6 +218,13 @@ def render() -> str:
                         config.TURN_CONTEXT_ABS_MAX_CHARS))
     except Exception:
         pass          # смета — орган, не страж: сбой не роняет отчёт
+    # Ф185 «КРАН» (круг 31): живая правда о контексте сервера — верим
+    # органу (/props), а не файлу. В броне: упавший кран не роняет отчёт
+    try:
+        from core import ctxvalve as _valve
+        lines.append("  · " + _valve.truth_line())
+    except Exception:
+        pass
     lines.append("статичный префикс — KV-кэш сервера: платится один раз "
                 "за сессию. Перечитывается каждым ходом только хвост: "
                 "состояние+RAG+свежие ходы истории — диета дня-11 (Ф77). "

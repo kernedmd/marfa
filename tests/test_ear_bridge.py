@@ -175,7 +175,11 @@ def test_find_server_llama_prefix_name(home):
     assert bridge.find_whisper_server() is not None
 
 
-def test_ensure_server_honest_when_missing(home):
+def test_ensure_server_honest_when_missing(home, monkeypatch):
+    # Живой случай Z440 30.11.2026: слух дома ЖИВ — server_alive()
+    # честно отвечал «на посту», и якорь сборки не доходил до отказа.
+    # Якорь про СБОРКУ: сети здесь нет (шов), сервера в tmp-доме нет.
+    monkeypatch.setattr(bridge, "server_alive", lambda: False)
     ok, note = bridge.ensure_server()
     assert ok is False
     assert "whisper-сервера нет" in note

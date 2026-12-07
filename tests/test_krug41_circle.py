@@ -71,8 +71,15 @@ def test_law_six_members_with_pot():
     + генерация + оверхед ≤ 8192. Прежний закон (вчетвером) молчал о
     хвосте и словах Создателя: худший случай 9168 держался на удаче —
     живая статика была ниже потолка, и закон молчал, пока она росла."""
-    assert config.PROMPT_TAIL_POT_TOKENS \
-        == config.PROMPT_BUDGET_TOKENS + config.TURN_CONTEXT_TOKENS
+    # КРУГ 46 (якорь честно продлён с пометкой): котёл — ПРОИЗВОДНАЯ
+    # инварианта 8192 (8192 - 1000 - 400 - 768 - 200 = 5824), а не
+    # сумма потолков; закон дома 5500 влезает в котёл сам по себе
+    assert config.PROMPT_TAIL_POT_TOKENS == (
+        config.CONTEXT_TOKENS - config.HISTORY_BUDGET_TOKENS
+        - config.USER_TEXT_RESERVE_TOKENS
+        - config.GENERATION_BUDGET_TOKENS
+        - config.CHAT_OVERHEAD_TOKENS)
+    assert config.PROMPT_BUDGET_TOKENS <= config.PROMPT_TAIL_POT_TOKENS
     total = (config.PROMPT_TAIL_POT_TOKENS + config.HISTORY_BUDGET_TOKENS
              + config.USER_TEXT_RESERVE_TOKENS
              + config.GENERATION_BUDGET_TOKENS + config.CHAT_OVERHEAD_TOKENS)
@@ -371,8 +378,12 @@ def test_growth_alarm_fires_once_and_resets(agent, monkeypatch):
     assert seen[0][0] == "система-растёт"
     agent._static_system()      # второй ход — тишина (один урок на случай)
     assert len([s for s in seen if s[0] == "система-растёт"]) == 1
-    # вернулась на диету — тревога взводится снова
-    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", 4300)
+    # вернулась на диету — тревога взводится снова.
+    # КРУГ 46 (якорь честно продлён с пометкой): «диета» — закон дома
+    # 5500 (было 4300 круга 41: манифест флигеля отъел 55 ток, и
+    # станционный потолок стал законным ЧП до тревоги — тот же урок,
+    # что и круг 42: потолок — ОТ ЖИВОЙ СИСТЕМЫ, не вчерашнее число)
+    monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", 5500)
     agent._static_system()
     assert agent.__class__._system_fat_warned is False
     monkeypatch.setattr(config, "PROMPT_BUDGET_TOKENS", tight)

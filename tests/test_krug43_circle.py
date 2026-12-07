@@ -105,12 +105,17 @@ def test_chp_doctrine_gets_attic_plan(home):
 
 def test_duplicates_leave_first(home):
     """Дубликаты — на чердак первыми, в каком бы порядке ни лежала доктрина."""
-    core, budget = _core(), _budget()
+    core = _core()
+    # КРУГ 46: сценарий ЧП строит СВОЙ перевес — бюджет теста не
+    # зависит от потолка дома (5500 круга 46 против 4300 круга 41:
+    # доктрина дома иная, якорь строит перевес сам, честно и тесно)
+    budget = -1
     d = "\n\n".join(
         ["Правило А: не выдумывай", "Правило Б: отвечай кратко"]
         + ["Запись №%d: живое правило дома номер %d" % (i, i)
            for i in range(1, 60)]
         + ["Правило А: не  выдумывай"])          # дубль (пробелы не в счёт)
+    budget = config.token_estimate(core) + config.token_estimate(d) // 2
     plan = doctrine_hygiene.plan_trim(d, core, budget)
     assert plan is not None
     assert "Правило А: не выдумывай" in \

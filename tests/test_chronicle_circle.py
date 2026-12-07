@@ -157,6 +157,11 @@ def test_birthday_is_history_fact_not_fantasy():
 # ---------- Ф69 «мечты» ----------
 
 def test_dreams_honest_from_live_fronts(home, monkeypatch):
+    # Живой случай Z440 30.11.2026: в Windows русский голос ЕСТЬ (SAPI) —
+    # мечта о голосе честно СБЫЛАСЬ и ушла из списка желаний. Якорь
+    # проверяет РЕНДЕР списка: голоса в песочнице нет (голоса спят).
+    monkeypatch.setattr("core.voice.list_voices",
+                        lambda: ([], "тест: голоса спят"))
     out = chronicle.dreams()
     assert "двигать руками" in out and "кнопка 91" in out
     # падеж живого вывода — «кнопкой 93» (урок дня-9: падеж убивает якоря)
