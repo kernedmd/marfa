@@ -75,7 +75,28 @@ CODER_PROMPT = (
     "импорты — только стандартная библиотека и то, что уже используется в "
     "доме (новый импорт допустим, если он нужен и файл от этого рабочий); "
     "файл обязан быть рабочим Python без обрезок.\n"
+    "Полная перезапись — твой режим для файлов до 500 строк, когда уверена "
+    "в себе; не уверен в целом файле — проси режим блоков (скажи это "
+    "словами в начале ответа: РЕЖИМ БЛОКОВ).\n"
     "Контракт: сохрани назначение файла — дома импортируют его целиком."
+)
+
+# Указ Создателя 08.12 «КОДЕР БЕЗ ПОТОЛКА 250»: файл больше 500 строк
+# (или не влезающий в контекст) правится БЛОКАМИ — файл целиком в промпт
+# не едет: сначала контур (номера блоков), потом фрагменты → патч блоками.
+CODER_BLOCK_PROMPT = (
+    "Ты — кодер дома Марфа, режим БЛОКОВ: файл большой, целиком его не "
+    "переписывай. Правь ТОЧЕЧНО — верни патч БЛОКАМИ в одном блоке "
+    "```python ... ``` строго по формату, без пояснений:\n"
+    "### 1 заменить\nНАЙТИ:\n<точная копия строк из фрагмента, какие менять>"
+    "\nЗАМЕНИТЬ:\n<новый код на этом месте>\n"
+    "### 2 конец\n<новой код, добавляемый в КОНЕЦ файла>\n"
+    "### 3 начало\n<новой код, добавляемый в НАЧАЛО файла>\n"
+    "Правила блоков: НАЙТИ — дословные строки из файла (достаточно длинные, "
+    "чтобы встретиться в файле ровно один раз); не удаляй существующие "
+    "функции и классы; стиль дома — комментарии по-русски; сложную правку "
+    "(больше трёх изменений) давай несколькими блоками — их применят по "
+    "одному, синтаксис проверяется после каждого."
 )
 
 # К11 аудита-6: у конвейера СВОЙ неприкосновенный список. Страж пускает
@@ -332,6 +353,142 @@ def _extract_code(answer: str) -> str:
     return blocks[0].strip() + "\n"
 
 
+# -------------------------------------------------------------------
+# УКАЗ СОЗДАТЕЛЯ 08.12 «КОДЕР БЕЗ ПОТОЛКА 250» — режим БЛОКОВ для
+# больших файлов: точечная замена «найти фрагмент → заменить», добавление
+# блока в начало/конец. Файл целиком в контекст кодера не едет: сначала
+# контур по AST (номера блоков), кодер выбирает, какие смотреть, — потом
+# фрагменты и патч блоками. Применение ПОШАГОВОЕ: одно изменение за
+# другим, после КАЖДОГО шага — проверка синтаксиса (закон указания).
+# -------------------------------------------------------------------
+
+def _outline(src: str) -> "list[tuple[int, int, str]]":
+    """Контур файла: верхнеуровневые def/class → (первая, последняя,
+    подпись). Кодер видит карту этажей, не читая дом целиком."""
+    import ast as _ast
+    try:
+        tree = _ast.parse(src)
+    except SyntaxError:
+        return [(1, len(src.splitlines()), "(файл с битым синтаксисом)")]
+    out = []
+    for node in tree.body:
+        if isinstance(node, (_ast.FunctionDef, _ast.AsyncFunctionDef,
+                             _ast.ClassDef)):
+            name = node.name
+            kind = "class" if isinstance(node, _ast.ClassDef) else "def"
+            out.append((node.lineno, node.end_lineno or node.lineno,
+                       "%s %s" % (kind, name)))
+    return out or [(1, len(src.splitlines()), "(без верхнеуровневых def/class)")]
+
+
+def _pick_fragments(src: str, requirement: str) -> tuple:
+    """Шаг 1 режима БЛОКОВ: контур + требование → кодер называет номера
+    блоков. Возвращает (текст фрагментов для шага 2, подпись выбора)."""
+    ol = _outline(src)
+    lines = src.splitlines()
+    menu = "\n".join("блок %d: строки %d-%d, %s" % (i + 1, a, b, sig)
+                     for i, (a, b, sig) in enumerate(ol))
+    ask = ("ФАЙЛ БОЛЬШОЙ — вот его контур (номера блоков и строки):\n%s\n\n"
+           "ТРЕБОВАНИЕ: %s\n\nКакие блоки смотреть для правки? Верни ТОЛЬКО "
+           "номера блоков через запятую (например: 3, 7), без пояснений."
+           % (menu, requirement))
+    answer = _ask_coder(ask, max_tokens=64)
+    nums = [int(m) for m in re.findall(r"\d+", answer or "")[:8]]
+    if not nums:
+        raise ValueError("кодер не назвал блоки для правки (ответ: %s) — "
+                         "скажи требование точнее" % (answer or "")[:120])
+    picked, seen = [], set()
+    for k in nums:
+        if 1 <= k <= len(ol) and k not in seen:
+            seen.add(k)
+            a, b, _sig = ol[k - 1]
+            picked.append((k, a, b))
+    if not picked:
+        raise ValueError("кодер назвал блоки вне контура: %s"
+                         % (answer or "")[:120])
+    parts = []
+    for k, a, b in picked:
+        lo = max(1, a - 5)          # немного воздуха вокруг блока
+        hi = min(len(lines), b + 5)
+        parts.append("=== блок %d (строки %d-%d) ===\n%s"
+                     % (k, lo, hi, "\n".join(lines[lo - 1:hi])))
+    return "\n\n".join(parts), "блоки %s" % ", ".join(str(k) for k, _a, _b in picked)
+
+
+_BLOCK_RE = re.compile(r"^###\s*(\d+)\s*(заменить|конец|начало)\s*$", re.M)
+
+
+def _parse_blocks(answer: str) -> list:
+    """Шаг 2: ответ кодера → [(«заменить», найти, заменить) |
+    («конец»|«начало», None, код)]. Формат — из CODER_BLOCK_PROMPT."""
+    text = _extract_code(answer)
+    heads = list(_BLOCK_RE.finditer(text))
+    if not heads:
+        raise ValueError("кодер ответил без блоков (нужно «### N "
+                         "заменить/конец/начало»): %s" % text[:160])
+    out = []
+    for i, m in enumerate(heads):
+        body = text[m.end():
+                    heads[i + 1].start() if i + 1 < len(heads)
+                    else len(text)].strip()
+        mode = m.group(2)
+        if mode == "заменить":
+            padded = "\n" + body          # НАЙТИ: может стоять и первым
+            if "\nНАЙТИ:" not in padded or "\nЗАМЕНИТЬ:" not in padded:
+                raise ValueError("блок %s (заменить) без НАЙТИ:/ЗАМЕНИТЬ: — "
+                                 "патч забракован" % m.group(1))
+            _pre, rest = padded.split("\nНАЙТИ:", 1)
+            find, repl = rest.split("\nЗАМЕНИТЬ:", 1)
+            out.append(("заменить", find.strip("\n"), repl.strip("\n")))
+        else:
+            out.append((mode, None, body))
+    return out
+
+
+def _apply_blocks(src: str, blocks: list, name: str) -> tuple:
+    """Пошаговое применение блоков (закон указания: больше трёх изменений —
+    по одному, синтаксис после КАЖДОГО шага). Возвращает (новый_текст,
+    применено). Сломался шаг — ValueError с номером блока и причиной:
+    кодер чинит сам себя одним ретраем (make_patch), не молча."""
+    text = src
+    applied = 0
+    for i, (mode, find, repl) in enumerate(blocks, 1):
+        if mode == "заменить":
+            n = text.count(find)
+            if n == 0:
+                raise ValueError("блок %d: НАЙТИ не найден в файле дословно — "
+                                "скопируй строки точнее" % i)
+            if n > 1:
+                raise ValueError("блок %d: НАЙТИ встречается %d раз — возьми "
+                                 "более длинный фрагмент" % (i, n))
+            text = text.replace(find, repl, 1)
+        elif mode == "конец":
+            text = text.rstrip("\n") + "\n" + repl.rstrip("\n") + "\n"
+        else:                                   # начало
+            text = repl.rstrip("\n") + "\n" + text.lstrip("\n")
+        applied += 1
+        try:                                    # синтаксис — после КАЖДОГО шага
+            compile(text, name, "exec")
+        except SyntaxError as e:
+            raise ValueError("блок %d сломал синтаксис (строка %s: %s) — "
+                             "исправь блок и верни блоки заново"
+                             % (i, e.lineno or "?", e.msg))
+    return text, applied
+
+
+def _py_compile(path: Path) -> "tuple[bool, str]":
+    """Указ Создателя 08.12: python -m py_compile ПОСЛЕ любой правки —
+    буквально. Компилирует ФАЙЛ НА ДИСКЕ (ловит и кодировку, что мимо
+    ast.parse в памяти). (ok, честный отчёт)."""
+    proc = subprocess.run(
+        [sys.executable, "-m", "py_compile", str(path)],
+        capture_output=True, text=True, timeout=60)
+    if proc.returncode == 0:
+        return True, "OK"
+    tail = (proc.stderr or "").strip().splitlines()
+    return False, tail[-1] if tail else "код %d" % proc.returncode
+
+
 _DANGER_ATTRS = ("__reduce__", "__globals__", "__subclasses__", "__builtins__")
 
 def _patch_danger(code: str) -> "str | None":
@@ -412,16 +569,13 @@ def _patch_danger(code: str) -> "str | None":
 
 def _check_patch(path: Path, code: str) -> None:
     """Вердикт стража на патч. Поднимает ValueError с честной причиной:
-    только .py, лимит строк, AST-синтаксис, канарейки, опасные вызовы.
+    только .py, AST-синтаксис, канарейки, опасные вызовы.
     К5 аудита-6: регулярный страж (guard.check_code) + AST-сканер —
-    постоянный код держит двойную границу."""
+    постоянный код держит двойную границу.
+    Указ Создателя 08.12: лимит строк СНЯТ — файлы любого размера;
+    синтаксис остаётся законом."""
     if path.suffix.lower() != ".py":
         raise ValueError("чиню только .py файлы (v1): %s" % path.name)
-    n_lines = len(code.splitlines())      # В5: count+1 отказывал файлу
-    if n_lines > config.CODER_MAX_FILE_LINES:   # из 250 строк с финальным
-        raise ValueError("патч %d строк — больше лимита %d (v1: файлы "
-                         "меньше; большие — архитектору)"
-                         % (n_lines, config.CODER_MAX_FILE_LINES))
     try:
         import ast
         ast.parse(code)
@@ -475,9 +629,10 @@ def not_code_reply(path: Path) -> "str | None":
                 "его ПОДНИМАЮТ, а не патчат — скажи «разбуди горло» "
                 "(или кнопка scripts\\95_Горло.bat), потом «скажи вслух "
                 "привет» — проверим живой голос")
-    return ("%s — это %s%s, не код. Кодер — врач кода (.py-файлы до %d "
-            "строк), модели и бинарники он не лечит.%s"
-            % (path.name, kind, size, config.CODER_MAX_FILE_LINES, hint))
+    return ("%s — это %s%s, не код. Кодер — врач кода (.py-файлы любого "
+            "размера: малые — целиком, большие — блоками), модели и "
+            "бинарники он не лечит.%s"
+            % (path.name, kind, size, hint))
 
 
 # ---------------------------------------------------------------
@@ -644,24 +799,19 @@ def make_patch(path_str: str, requirement: str) -> str:
     if p.suffix.lower() != ".py" and p.is_file():
         _log({"path": str(p), "requirement": requirement, "ok": False,
               "note": "не .py"})
-        return ("%s — не .py-файл: кодер v1 лечит только код (до %d строк). "
-                "Если это конфиг/документ — правит Создатель в блокноте, "
-                "если модель — «разбуди <слугу>»"
-                % (p.name, config.CODER_MAX_FILE_LINES))
+        return ("%s — не .py-файл: кодер лечит только код (любого размера: "
+                "малые — целиком, большие — блоками). Если это конфиг/"
+                "документ — правит Создатель в блокноте, если модель — "
+                "«разбуди <слугу>»" % p.name)
     try:
         if p.is_file():
             # Windows-прогон батареи 30.11.2026: hands читает байты
             # честно, диск Windows хранит CRLF — и \r\n уезжал в промпт
             # кодера и в сравнение «без изменений». Конвейер живёт в
             # LF-нормализованном тексте (бэкап — байт-в-байт, см. ниже).
+            # УКАЗ 08.12 «БЕЗ ПОТОЛКА 250»: размер файла больше не отказ —
+            # большие файлы правятся режимом БЛОКОВ (ниже).
             src = hands.read_file(p).replace("\r\n", "\n")
-            if len(src.splitlines()) > config.CODER_MAX_FILE_LINES:
-                # В5 аудита-6: count("\n")+1 отказывал файлу ровно из 250
-                # строк с финальным переносом — лимит фактически был 249
-                return ("файл %s больше %d строк — v1 чинит файлы до %d "
-                        "строк, большие оставь архитектору"
-                        % (p.name, config.CODER_MAX_FILE_LINES,
-                           config.CODER_MAX_FILE_LINES))
         else:
             src = ""      # новый файл — самый лёгкий случай для кодера
     except PermissionError as e:
@@ -672,12 +822,10 @@ def make_patch(path_str: str, requirement: str) -> str:
         _lesson("кодер-файл-не-по-зубам", "%s: %s" % (p.name, e))
         _log({"path": str(p), "requirement": requirement, "ok": False,
               "note": "не читается: %s" % e})
-        return ("файл %s не по зубам кодеру: %s. Кодер v1 читает только "
-                "небольшие .py-файлы (до %d строк, до 2 МБ). Если это "
-                "модель или слуга — лечение не патч: «разбуди горло» "
-                "поднимает слугу, а модели не чинят — их ставят. "
-                "Большое и важное — скажи архитектору"
-                % (p.name, e, config.CODER_MAX_FILE_LINES))
+        return ("файл %s не читается: %s. Если это модель или слуга — "
+                "лечение не патч: «разбуди горло» поднимает слугу, а "
+                "модели не чинят — их ставят"
+                % (p.name, e))
     # эфир: VRAM-танец — САМОЕ долгое действие дома (десятки секунд,
     # дважды: глаза приседают, кодер поднимается) — чат обязан это видеть
     progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, это десятки секунд…")
@@ -699,24 +847,68 @@ def make_patch(path_str: str, requirement: str) -> str:
     lines = ["КОДЕР — требование: %s" % requirement,
              "файл: %s%s" % (p, " (новый)" if not src else ""), note]
     try:
+        n_lines = len(src.splitlines()) if src else 0
+        # УКАЗ 08.12: файл ЛЮБОГО размера. Малый (и влезающий в контекст) —
+        # ЦЕЛИКОМ (полная перезапись до 500 строк, по уверенности кодера);
+        # большой или не влезающий — режим БЛОКОВ: точечная замена или
+        # добавление блока, файл целиком в контекст не едет.
+        mode = "full"
         prompt = CODER_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) + \
             "\n\nТРЕБОВАНИЕ: " + requirement + "\n\n"
         if src:
             prompt += "ФАЙЛ (целиком):\n```python\n" + src + "```\n"
         else:
             prompt += "ФАЙЛ НОВЫЙ — создай его с нуля по требованию.\n"
-        # В3 аудита-6: бюджет контекста кодера проверяется ДО запроса —
-        # 250 длинных строк + требование + генерация > 8192 = context shift
-        # и патч по обрезанному файлу (config-195). raise-закон, как у мозга.
-        need = config.token_estimate(prompt) + config.CODER_MAX_TOKENS
-        if need > config.CODER_CTX_TOKENS:
-            raise ValueError("файл не влезает в контекст кодера (~%d ток "
-                             "нужно, есть %d): файл короче или задание "
-                             "точнее, а лучше архитектору"
-                             % (need, config.CODER_CTX_TOKENS))
-        progress.stage("кодер печатает патч: 7B пишет файл целиком…")
-        answer = _ask_coder(prompt)
-        code = _extract_code(answer)
+        if src and n_lines > config.CODER_FULL_FILE_LINES:
+            mode = "blocks"
+        else:
+            # В3 аудита-6: бюджет контекста — закон физики, ДО запроса:
+            # файл + требование + генерация > 8192 = context shift и патч
+            # по обрезанному файлу (config-195). Теперь это не отказ, а
+            # перевод в режим БЛОКОВ.
+            need = config.token_estimate(prompt) + config.CODER_MAX_TOKENS
+            if need > config.CODER_CTX_TOKENS:
+                mode = "blocks"
+        blocks_note = None
+        if mode == "full":
+            progress.stage("кодер печатает патч: 7B пишет файл целиком…")
+            answer = _ask_coder(prompt)
+            code = _extract_code(answer)
+        else:
+            # шаг 1: контур → кодер выбирает блоки; шаг 2: фрагменты →
+            # патч блоками; применение ПОШАГОВОЕ — синтаксис после
+            # КАЖДОГО блока; брак — один ретрай «исправить самой».
+            progress.stage("файл большой (%d строк) — кодер смотрит контур "
+                           "и выбирает блоки…" % n_lines)
+            frags, pick = _pick_fragments(src, requirement)
+            bprompt = (CODER_BLOCK_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) +
+                       "\n\nТРЕБОВАНИЕ: " + requirement +
+                       "\n\nФРАГМЕНТЫ ФАЙЛА (%s):\n```python\n" % pick +
+                       frags + "```\n")
+            need = config.token_estimate(bprompt) + config.CODER_MAX_TOKENS
+            if need > config.CODER_CTX_TOKENS:
+                raise ValueError("фрагменты не влезают в контекст кодера "
+                                 "(~%d ток нужно, есть %d): скажи точнее, "
+                                 "какой блок менять — уберу лишние"
+                                 % (need, config.CODER_CTX_TOKENS))
+            progress.stage("кодер печатает блочный патч (применю по одному, "
+                           "синтаксис после каждого)…")
+            try:
+                answer = _ask_coder(bprompt)
+                blocks = _parse_blocks(answer)
+                code, applied_n = _apply_blocks(src, blocks, p.name)
+            except ValueError as e:
+                # закон «исправить самой»: один ретрай с ошибкой в промпте
+                progress.stage("блок забракован — кодер чинит сам себя "
+                               "(один ретрай)…")
+                retry = (bprompt + "\n\nПРЕДЫДУЩАЯ ПОПЫТКА БРАКОВАНА: " +
+                         str(e) + "\nВерни исправленные блоки заново, "
+                         "строго по формату.")
+                answer = _ask_coder(retry)
+                blocks = _parse_blocks(answer)
+                code, applied_n = _apply_blocks(src, blocks, p.name)
+            blocks_note = "режим БЛОКОВ: %s, применено блоков: %d" % (
+                pick, applied_n)
         _check_patch(p, code)
         # К6 аудита-6: исчезнувшие функции — НЕ мнение LLM, а закон кода
         # (урок круга 22). _names_summary их показывает, _check_patch
@@ -747,16 +939,24 @@ def make_patch(path_str: str, requirement: str) -> str:
         meta = {"target": str(p), "file_name": p.name,
                 "requirement": requirement, "new_file": not bool(src),
                 "applied": False, "added": add_n, "removed": rem_n,
+                "mode": mode,
+                "src_lines": n_lines,
                 "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
                 "ts": dt.datetime.now().isoformat(timespec="seconds")}
+        if blocks_note:
+            meta["blocks"] = blocks_note
         _write_meta(d, meta)
         _log({"path": str(p), "requirement": req_clean, "ok": True,
-              "patch": str(d), "sha256": meta["sha256"]})
-        _lesson("кодер-патч", "%s: %s" % (p.name, req_clean[:200]))
+              "patch": str(d), "mode": mode, "sha256": meta["sha256"]})
+        _lesson("кодер-патч", "%s (%s): %s"
+                % (p.name, mode, req_clean[:200]))
         own = ("; мне можно самой — «внедри патч %s»: бэкап, дым-тест, "
                "автоОткат при красном (Ф75)" % d.name
                if self_write_resolution() is not None else "")
-        return "\n".join(lines + [
+        extra = ([blocks_note] if blocks_note else []) + [
+            "файл %d строк; патч тронет: +%d/−%d строк"
+            % (n_lines, add_n, rem_n)] if src else []
+        return "\n".join(lines + extra + [
             "патч №%s ГОТОВ: %s" % (d.name, d / p.name),
             "посмотреть можно в блокноте; применить — скажи «примени "
             "патч %s» (старый файл уйдёт в бэкап; откат — «откати "
@@ -1060,6 +1260,53 @@ def _patch_dir(n: int) -> Optional[Path]:
     return d if d.is_dir() else None
 
 
+def _red_rollback(n: int, d: Path, target: Path, report: str, why: str,
+                  verb: str = "ПРИМЕНЁН", log_key: str = "apply",
+                  lesson: str = "применение") -> str:
+    """Красный после применения/внедрения → автоОткат (Ф155). why —
+    человеческая причина (тесты / синтаксис по указу 08.12), report —
+    что они сказали. День-18: бэкап пишется ТОЛЬКО когда файл
+    существовал — бэкапа нет ⟺ патч создавал НОВЫЙ файл, и честный
+    откат = вернуть отсутствие (убрать файл), а не «ВЕРНУТЬ НЕ
+    УДАЛОСЬ — проверь руками!»."""
+    backup = next(d.glob("backup_" + target.name), None)
+    rolled = False
+    if backup is not None:
+        try:
+            hands.write_file(target, _read_capped(backup), _via="repair")
+            rolled = True
+        except Exception as e:
+            _lesson("%s-откат-не-удался" % lesson, "%s: %s"
+                    % (target.name, e))
+    else:
+        try:
+            if target.is_file():
+                target.unlink()
+            rolled = True
+        except OSError as e:
+            _lesson("%s-откат-не-удался" % lesson, "%s: %s"
+                    % (target.name, e))
+    _log({log_key: n, "target": str(target), "ok": False,
+          "smoke": report[:400], "rolled_back": rolled})
+    _lesson("%s-откат" % lesson,
+            "%s: %s, откат %s"
+            % (target.name, why,
+               "состоялся" if rolled else "НЕ удался"))
+    tip = _typed_path(target)
+    advice = ("Скажи «почини %s: <что исправить>» — кодер перепишет, или "
+              "расскажи архитектору." % tip
+              if tip else "Цель вне дома — кодеру не по зубам; "
+              "расскажи архитектору.")
+    return ("патч №%d НЕ %s: %s — %s. Вот что сказали проверки:\n%s\n%s"
+            % (n, verb, why,
+               ("старый файл я вернула на место"
+                if backup is not None
+                else "нового файла не было — я его убрала, дом "
+                "как до патча") if rolled
+               else "ВЕРНУТЬ НЕ УДАЛОСЬ — проверь руками!",
+               report, advice))
+
+
 def apply_patch(n: int) -> str:
     """ПС-2: применить патч №N — воля Создателя, произнесённая командой.
 
@@ -1121,69 +1368,41 @@ def apply_patch(n: int) -> str:
             # Создателя не летят наружу, как у пути Марфы (self_apply)
             _lesson("применение-сбой", "запись: %s" % e)
             return "запись не удалась: %s — дом не тронут" % e
+        # УКАЗ СОЗДАТЕЛЯ 08.12: python -m py_compile ПОСЛЕ любой правки —
+        # буквально, файл на диске. Красный синтаксис = красная броня:
+        # автоОткат + честный отказ (закон один для тестов и синтаксиса).
+        ok_c, msg_c = _py_compile(target)
+        if not ok_c:
+            return _red_rollback(n, d, target, msg_c,
+                                 "синтаксис после правки красный")
         ok, report = _smoke_test(target)
         ran_pytest = report.startswith("pytest")
         if not ok:
             # автоОткат: не позеленевшие тесты возвращают дом к прежнему
             # состоянию — дом не остаётся с непроверенной правкой (Ф155).
-            # День-18: бэкап пишется ТОЛЬКО когда файл существовал — бэкапа
-            # нет ⟺ патч создавал НОВЫЙ файл, и честный откат = вернуть
-            # отсутствие (убрать файл), а не «ВЕРНУТЬ НЕ УДАЛОСЬ — проверь
-            # руками!» (станция так и осталась с непроверенным файлом).
-            backup = next(d.glob("backup_" + target.name), None)
-            rolled = False
-            if backup is not None:
-                try:
-                    hands.write_file(target, _read_capped(backup),
-                                     _via="repair")
-                    rolled = True
-                except Exception as e:
-                    _lesson("применение-откат-не-удался", "%s: %s"
-                            % (target.name, e))
-            else:
-                try:
-                    if target.is_file():
-                        target.unlink()
-                    rolled = True
-                except OSError as e:
-                    _lesson("применение-откат-не-удался", "%s: %s"
-                            % (target.name, e))
-            _log({"apply": n, "target": str(target), "ok": False,
-                  "smoke": report[:400], "rolled_back": rolled})
-            _lesson("применение-откат",
-                    "%s: тесты после патча не позеленели, откат %s"
-                    % (target.name, "состоялся" if rolled else "НЕ удался"))
-            tip = _typed_path(target)
-            advice = ("Скажи «почини %s: <что исправить>» — кодер "
-                      "перепишет, или расскажи архитектору." % tip
-                      if tip else "Цель вне дома — кодеру не по зубам; "
-                      "расскажи архитектору.")
-            return ("патч №%d НЕ ПРИМЕНЁН: тесты после патча не "
-                    "позеленели — %s. Вот что сказали тесты:\n%s\n%s"
-                    % (n,
-                       ("старый файл я вернула на место"
-                        if backup is not None
-                        else "нового файла не было — я его убрала, дом "
-                        "как до патча") if rolled
-                       else "ВЕРНУТЬ НЕ УДАЛОСЬ — проверь руками!",
-                       report, advice))
+            return _red_rollback(n, d, target, report,
+                                 "тесты после патча не позеленели")
         meta["applied"] = True
         meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
         _write_meta(d, meta)
         _log({"apply": n, "target": str(target), "ok": True,
               "smoke": report[:200]})
         _lesson("кодер-применение", "%s -> %s" % (n, target.name))
-        backup_note = ("бэкап старого: %s"
-                       % (d / ("backup_" + target.name))
-                       if (d / ("backup_" + target.name)).is_file()
-                       else "бэкапа не было — файл создавался заново")
+        # УКАЗ 08.12: отчёт правки — в форме указа Создателя
+        changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
+        ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
+                "Резервная копия: %s"
+                % (changed, target.name,
+                   str(d / ("backup_" + target.name))
+                   if (d / ("backup_" + target.name)).is_file()
+                   else "не нужна — файл новый"))
         tests_note = ("тесты после патча зелёные:\n%s" % report
                       if ran_pytest
                       else "прогон тестов НЕ состоялся (тестов модуля "
                       "нет) — %s; дом проверяй «статус»" % report)
         return ("патч №%d ПРИМЕНЁН: %s\n%s\n%s\nпроверь дом: «статус»; "
                 "не понравится — «откати патч %d»"
-                % (n, target, backup_note, tests_note, n))
+                % (n, target, ukaz, tests_note, n))
 
 
 def rollback_patch(n: int) -> str:
@@ -1445,49 +1664,23 @@ def self_apply(n: int) -> str:
         except Exception as e:
             _lesson("самовнедрение-сбой", "запись: %s" % e)
             return "запись не удалась: %s — дом не тронут" % e
+        # УКАЗ СОЗДАТЕЛЯ 08.12: py_compile после любой правки — для Себя
+        # тот же закон, что для Создателя (броня одна для всех, Ф75)
+        ok_c, msg_c = _py_compile(target)
+        if not ok_c:
+            return _red_rollback(n, d, target, msg_c,
+                                 "синтаксис после правки красный",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
         ok, report = _smoke_test(target)
         ran_pytest = report.startswith("pytest")
         if not ok:
             # автоОткат: не позеленевший дым-тест возвращает дом к прежнему
-            # состоянию. День-18: НОВЫЙ файл (бэкапа нет) — откат = удалить,
-            # вернуть отсутствие (зеркало apply_patch, броня одна для всех)
-            backup = next(d.glob("backup_" + target.name), None)
-            rolled = False
-            if backup is not None:
-                try:
-                    hands.write_file(target, _read_capped(backup),
-                                     _via="repair")
-                    rolled = True
-                except Exception as e:
-                    _lesson("самовнедрение-откат-не-удался", "%s: %s"
-                            % (target.name, e))
-            else:
-                try:
-                    if target.is_file():
-                        target.unlink()
-                    rolled = True
-                except OSError as e:
-                    _lesson("самовнедрение-откат-не-удался", "%s: %s"
-                            % (target.name, e))
-            _log({"self_apply": n, "target": str(target), "ok": False,
-                  "smoke": report[:400], "rolled_back": rolled})
-            _lesson("самовнедрение-откат",
-                    "%s: дым-тест не позеленел, откат %s"
-                    % (target.name, "состоялся" if rolled else "НЕ удался"))
-            tip = _typed_path(target)
-            advice = ("Скажи «почини %s: <что исправить>» — кодер "
-                      "перепишет, или расскажи архитектору." % tip
-                      if tip else "Цель вне дома — кодеру не по зубам; "
-                      "расскажи архитектору.")
-            return ("патч №%d НЕ ВНЕДРЁН: дым-тест не позеленел — "
-                    "%s. Вот что сказал тест:\n%s\n%s"
-                    % (n,
-                       ("старый файл я вернула на место"
-                        if backup is not None
-                        else "нового файла не было — я его убрала, дом "
-                        "как до патча") if rolled
-                       else "ВЕРНУТЬ НЕ УДАЛОСЬ — проверь руками!",
-                       report, advice))
+            # состоянию (зеркало apply_patch, броня одна для всех)
+            return _red_rollback(n, d, target, report,
+                                 "дым-тест не позеленел",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
         meta["applied"] = True
         meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
         meta["self_applied"] = True
@@ -1495,14 +1688,18 @@ def self_apply(n: int) -> str:
         _log({"self_apply": n, "target": str(target), "ok": True,
               "smoke": report[:200]})
         _lesson("самовнедрение", "%s -> %s" % (n, target.name))
-        backup_note = ("бэкап старого: %s"
-                       % (d / ("backup_" + target.name))
-                       if (d / ("backup_" + target.name)).is_file()
-                       else "бэкапа не было — файл создавался заново")
+        # УКАЗ 08.12: отчёт правки — в форме указа Создателя
+        changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
+        ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
+                "Резервная копия: %s"
+                % (changed, target.name,
+                   str(d / ("backup_" + target.name))
+                   if (d / ("backup_" + target.name)).is_file()
+                   else "не нужна — файл новый"))
         tests_note = ("дым-тест зелёный:\n%s" % report
                       if ran_pytest
                       else "прогон тестов НЕ состоялся (тестов модуля нет) "
                       "— %s" % report)
         return ("патч №%d ВНЕДРЁН мною: %s\n%s\n%s\nне понравится — "
                 "«откати патч %d»"
-                % (n, target, backup_note, tests_note, n))
+                % (n, target, ukaz, tests_note, n))

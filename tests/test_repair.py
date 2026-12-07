@@ -8,8 +8,10 @@ qwen2.5-coder-7b проснулась в строй пятым слугой (п�
 Якоря:
 - make_patch пишет ТОЛЬКО в песочницу data\patches\ — код дома не
   трогается до команды Создателя «примени патч N»;
-- страж патча: только .py, лимит строк, AST-синтаксис, канарейки,
+- страж патча: только .py, AST-синтаксис, канарейки,
   «вернул без изменений» = брак;
+  УКАЗ 08.12 «КОДЕР БЕЗ ПОТОЛКА 250»: лимит строк СНЯТ — файл
+  любого размера (малые целиком, большие блоками);
 - применение: бэкап + запись через руки (страж), откат возвращает;
 - VRAM-танец — тот же, что у рук (швы ensure_server/release).
 
@@ -90,10 +92,10 @@ def test_check_patch_only_py_files(home):
 
 
 def test_check_patch_line_limit(home):
+    r"""УКАЗ 08.12 «КОДЕР БЕЗ ПОТОЛКА 250»: 300 строк — не брак,
+    лимит строк снят (проверяли «патч %d строк — больше лимита»)."""
     big = "\n".join("x = %d" % i for i in range(300)) + "\n"
-    with pytest.raises(ValueError) as ei:
-        repair._check_patch(home / "x.py", big)
-    assert "лимита" in str(ei.value)
+    repair._check_patch(home / "x.py", big)   # не поднял исключений
 
 
 def test_check_patch_canary_rejected(home, monkeypatch):
@@ -171,15 +173,24 @@ def test_make_patch_usage_without_requirement(home):
     assert "почини что" in out and "Формат" in out
 
 
-def test_make_patch_big_file_honest(home):
-    # круг 22 (Ф118): корень — не полка (замок R1), большой модуль
-    # живёт в подпапке — как в живом доме (core/big.py)
+def test_make_patch_mid_size_file_now_allowed(home, monkeypatch):
+    r"""УКАЗ 08.12 «КОДЕР БЕЗ ПОТОЛКА 250»: файл 300 строк (как app.py
+    дома, ~350) больше НЕ отказ — кодер правит его целиком, до 500
+    строк. Старый тест «больше — архитектору» умер вместе с лимитом."""
     target = home / "core" / "big.py"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text("\n".join("x = %d" % i for i in range(300)),
-                      encoding="utf-8")
-    out = repair.make_patch("core/big.py", "измени")
-    assert "больше" in out and "архитектору" in out
+    body = "\n".join("x = %d" % i for i in range(300))
+    target.write_text(body + "\n", encoding="utf-8")
+    seen = _seen_prompts(
+        monkeypatch, "```python\n" + body + "\nNEW = 1\n```")
+    out = repair.make_patch("core/big.py", "добавь NEW = 1")
+    assert "ГОТОВ" in out, out
+    # файл ушёл кодеру ЦЕЛИКОМ (не блоками) и патч полный
+    d = home / "data" / "patches" / "0001"
+    patched = (d / "big.py").read_text(encoding="utf-8")
+    assert patched.endswith("NEW = 1\n")
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    assert meta["mode"] == "full" and meta["src_lines"] == 300
 
 
 def test_make_patch_outside_home_rejected(home):
@@ -387,7 +398,11 @@ def test_identity_knows_coder(home):
 
 def test_config_law_anchors():
     assert config.PORT_CODER == 8085
-    assert config.CODER_MAX_FILE_LINES <= 250      # v1: не расползается
+    # УКАЗ 08.12: потолка 250 больше нет; полная перезапись — до 500,
+    # бэкап обязателен для файлов длиннее 250
+    assert config.CODER_FULL_FILE_LINES == 500
+    assert config.CODER_BACKUP_LINES == 250
+    assert not hasattr(config, "CODER_MAX_FILE_LINES")   # старый закон снят
     assert str(config.PATCHES_DIR).endswith("patches")
 
 
