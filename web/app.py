@@ -15,6 +15,7 @@ import json
 import time
 import base64
 import sys
+import os
 
 from flask import Flask, Response, jsonify, request, stream_with_context
 from core import config, progress
@@ -29,7 +30,10 @@ from sensors.monitor import RAMMonitor
 from web.markdown_render import to_safe_html
 
 app = Flask(__name__)
-PORT_WEB = config.PORT_WEB
+# Порт старт-проверки — переменной среды CODER_SMOKE_PORT_ENV, без неё —
+# config.PORT_WEB, как прежде, — контракт и API не меняются.
+PORT_WEB = int(os.environ.get(config.CODER_SMOKE_PORT_ENV) or 0) \
+    or config.PORT_WEB
 DIALOGS = DialogStore()
 
 from core import quiet as _quiet  # noqa: E402
