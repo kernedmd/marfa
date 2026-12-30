@@ -1,0 +1,431 @@
+# -*- coding: utf-8 -*-
+"""МАРФА — движок самостройки (ТЗ «САМОСТРОЙКА МАРФЫ», круг 55).
+
+Право инициативы — по правилам ТЗ:
+  зоны (зелёная/жёлтая/красная), мягкое вето, лимиты (1 самостройка
+  за 2 часа, не больше 3 в день), тихий час 01:30-07:00, стоп-слово,
+  лог — истина (logs/selfbuild.jsonl), отчёт — артефакт (data/reports/),
+  урок обязателен (journal/lessons.json), карта слабых мест
+  (data/weak_spots.json), дневник (data/diary/).
+
+Сам движок живёт в зелёной зоне: только новые файлы, data/, journal/,
+logs/. Живые модули дома не трогает. Контур цикла (наблюдение ->
+гипотеза -> план -> песочница -> тест -> внедрение -> урок -> отчёт)
+приедит сверху, кругом 56, и будет опираться на эти функции и на
+core/tasks.py (цели, шаги, артефакты — уже умеет).
+
+Константы здесь, а не в core/config.py: config.py — красная зона
+по самому ТЗ; перенос — только после резолюции Создателя.
+"""
+
+import json
+import os
+from datetime import datetime, timedelta
+from pathlib import Path
+
+HOME = Path(__file__).resolve().parent.parent
+
+# ---- зоны доступа (ТЗ, п.3.2) ----
+GREEN_ZONE = ("data", "journal", "core/customtools", "scripts")
+YELLOW_ZONE = ("core", "web", "sensors", "evolution")
+RED_FILES = ("safety/guard.py", "core/creator_gate.py", "core/identity.py",
+             "core/config.py", "core/repeat_guard.py")
+RED_DIRS = ("safety",)
+INSTALL_MARKS = ("install", "setup", "установ")
+
+# ---- лимиты (ТЗ, п.3.3) ----
+COOLDOWN_HOURS = 2
+MAX_PER_DAY = 3
+QUIET_FROM_MIN = 1 * 60 + 30      # 01:30
+QUIET_TO_MIN = 7 * 60             # 07:00
+
+
+# ---- пути ----
+def _data(data_dir=None):
+    return Path(data_dir) if data_dir else HOME / "data"
+
+
+def _logs(logs_dir=None):
+    return Path(logs_dir) if logs_dir else HOME / "logs"
+
+
+def _journal(data_dir=None):
+    base = _data(data_dir)
+    return base.parent / "journal" / "lessons.json"
+
+
+# ---- зоны ----
+def _rel(path):
+    s = str(path).replace("\\", "/")
+    home = str(HOME).replace("\\", "/")
+    ls, lh = s.lower(), (home + "/").lower()
+    if ls.startswith(lh):
+        s = s[len(home) + 1:]
+    return s.strip("/").lower()
+
+
+def zone_of(path):
+    """Зона файла: зелёная/жёлтая/красная. Сомнение — красная (ТЗ, п.3.2)."""
+    rel = _rel(path)
+    if not rel:
+        return "красная"
+    for red in RED_FILES:
+        if rel == red:
+            return "красная"
+    head = rel.split("/", 1)[0]
+    if head in RED_DIRS:
+        return "красная"
+    if head == "scripts" and any(m in rel for m in INSTALL_MARKS):
+        return "красная"
+    for g in GREEN_ZONE:
+        if rel == g or rel.startswith(g + "/"):
+            return "зелёная"
+    for y in YELLOW_ZONE:
+        if rel == y or rel.startswith(y + "/"):
+            return "жёлтая"
+    return "красная"
+
+
+def veto(path):
+    """Мягкое вето: (спросить_Создателя, причина). ТЗ, п.3.4."""
+    z = zone_of(path)
+    if z == "красная":
+        return True, "красная зона: " + _rel(path) + " — только с резолюцией Создателя"
+    return False, ""
+
+
+# ---- тихий час ----
+def quiet_now(now=None):
+    now = now or datetime.now()
+    t = now.hour * 60 + now.minute
+    return QUIET_FROM_MIN <= t < QUIET_TO_MIN
+
+
+# ---- состояние и лимиты ----
+def _state_path(data_dir=None):
+    return _data(data_dir) / "selfbuild_state.json"
+
+
+def load_state(data_dir=None):
+    p = _state_path(data_dir)
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return {}
+
+
+def save_state(state, data_dir=None):
+    p = _state_path(data_dir)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+
+
+def can_start(now=None, critical=False, data_dir=None):
+    """(можно, причина_отказа). ТЗ, п.3.3: стоп-слово, тихий час, лимиты."""
+    now = now or datetime.now()
+    st = load_state(data_dir)
+    if st.get("стоп"):
+        return False, "стоп-слово: самостройка выключена («старт самостройка» — включить)"
+    if quiet_now(now) and not critical:
+        return False, "тихий час (01:30-07:00): только критичное"
+    day = now.strftime("%Y-%m-%d")
+    today = st.get("сегодня") or {}
+    if today.get("дата") == day and (today.get("запуски") or 0) >= MAX_PER_DAY:
+        return False, "лимит: уже " + str(MAX_PER_DAY) + " самостройки сегодня"
+    last = st.get("последний_старт")
+    if last:
+        try:
+            last_dt = datetime.strptime(last, "%Y-%m-%d %H:%M:%S")
+            gone = (now - last_dt).total_seconds() / 3600.0
+            if gone < COOLDOWN_HOURS:
+                return False, ("перерыв: прошло " + ("%.1f" % gone) + " ч из "
+                               + str(COOLDOWN_HOURS) + " с прошлой самостройки")
+        except ValueError:
+            pass
+    return True, ""
+
+
+def register_start(goal, now=None, data_dir=None):
+    now = now or datetime.now()
+    st = load_state(data_dir)
+    day = now.strftime("%Y-%m-%d")
+    today = st.get("сегодня") or {}
+    if today.get("дата") != day:
+        today = {"дата": day, "запуски": 0}
+    today["запуски"] = (today.get("запуски") or 0) + 1
+    st["сегодня"] = today
+    st["последний_старт"] = now.strftime("%Y-%m-%d %H:%M:%S")
+    st["цель"] = goal
+    save_state(st, data_dir)
+    return st
+
+
+# ---- стоп-слово (ТЗ, п.3.3 и фишка 4) ----
+def _norm_words(text):
+    return " ".join(str(text).lower().split())
+
+
+def is_stop_command(text):
+    return "стоп самостройк" in _norm_words(text)
+
+
+def is_start_command(text):
+    return "старт самостройк" in _norm_words(text)
+
+
+def set_stopped(on, data_dir=None):
+    st = load_state(data_dir)
+    st["стоп"] = bool(on)
+    st["стоп_время"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    save_state(st, data_dir)
+
+
+# ---- лог — истина (ТЗ, п.6) ----
+def log_event(event, goal="", detail="", result="", logs_dir=None):
+    p = _logs(logs_dir) / "selfbuild.jsonl"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    rec = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+           "событие": event, "цель": goal, "деталь": detail, "результат": result}
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    return rec
+
+
+# ---- отчёт — артефакт (ТЗ, п.3.5, AC5) ----
+def write_report(found, done, worked, lesson_text, artifacts, goal, data_dir=None):
+    d = _data(data_dir) / "reports"
+    d.mkdir(parents=True, exist_ok=True)
+    name = "selfbuild_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".json"
+    rep = {
+        "цель": goal,
+        "что_нашла": found,
+        "что_сделала": done,
+        "что_сработало": worked,
+        "урок": lesson_text,
+        "артефакты": list(artifacts or []),
+        "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+    }
+    (d / name).write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+    return name
+
+
+# ---- урок — обязателен (AC4), в формате существующего журнала ----
+LESSON_KIND_KEYS = ("kind", "вид", "тип")
+LESSON_TEXT_KEYS = ("text", "текст", "урок", "lesson")
+LESSON_TIME_KEYS = ("ts", "time", "время", "дата", "date", "when")
+
+
+def write_lesson(kind, text, data_dir=None):
+    p = _journal(data_dir)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    data = None
+    if p.exists():
+        try:
+            data = json.loads(p.read_text(encoding="utf-8-sig"))
+        except Exception:
+            data = None
+    entry = {"kind": kind, "text": text,
+             "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    if isinstance(data, list) and data and isinstance(data[-1], dict):
+        sample = data[-1]
+        shaped = {}
+        for k in sample:
+            lk = k.lower()
+            if lk in LESSON_KIND_KEYS:
+                shaped[k] = kind
+            elif lk in LESSON_TEXT_KEYS:
+                shaped[k] = text
+            elif lk in LESSON_TIME_KEYS:
+                shaped[k] = entry["ts"]
+        if shaped:
+            entry = shaped
+    if isinstance(data, list):
+        data.append(entry)
+    elif isinstance(data, dict):
+        placed = False
+        for v in data.values():
+            if isinstance(v, list):
+                v.append(entry)
+                placed = True
+                break
+        if not placed:
+            data.setdefault("lessons", []).append(entry)
+    else:
+        data = [entry]
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+    return entry
+
+
+# ---- карта слабых мест (ТЗ, фишка 2) ----
+def _weak_path(data_dir=None):
+    return _data(data_dir) / "weak_spots.json"
+
+
+def add_weak_spot(title, why, priority=2, data_dir=None):
+    p = _weak_path(data_dir)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    items = []
+    if p.exists():
+        try:
+            items = json.loads(p.read_text(encoding="utf-8-sig"))
+        except Exception:
+            items = []
+    if not isinstance(items, list):
+        items = []
+    spot = {"id": (max((s.get("id", 0) for s in items), default=0) + 1),
+            "слабое_место": title, "причина": why,
+            "приоритет": int(priority), "статус": "открыто",
+            "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+    items.append(spot)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, p)
+    return spot["id"]
+
+
+def open_weak_spots(data_dir=None):
+    p = _weak_path(data_dir)
+    if not p.exists():
+        return []
+    try:
+        items = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return []
+    return [s for s in items if isinstance(s, dict) and s.get("статус") == "открыто"]
+
+
+def claim_top_weak_spot(data_dir=None):
+    """Самый приоритетный открытый недуг — его берёт следующий цикл."""
+    spots = open_weak_spots(data_dir)
+    if not spots:
+        return None
+    spots.sort(key=lambda s: (-int(s.get("приоритет", 0)), int(s.get("id", 0))))
+    return spots[0]
+
+
+def close_weak_spot(spot_id, status="починено", data_dir=None):
+    p = _weak_path(data_dir)
+    if not p.exists():
+        return False
+    try:
+        items = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return False
+    for s in items:
+        if isinstance(s, dict) and s.get("id") == spot_id:
+            s["статус"] = status
+            s["закрыто"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, p)
+            return True
+    return False
+
+
+# ---- дневник самостройки (ТЗ, фишка 1) ----
+def diary_line(text, day=None, data_dir=None):
+    day = day or datetime.now()
+    d = _data(data_dir) / "diary"
+    d.mkdir(parents=True, exist_ok=True)
+    p = d / (day.strftime("%Y-%m-%d") + ".md")
+    with open(p, "a", encoding="utf-8") as f:
+        f.write("- " + day.strftime("%H:%M") + " — " + text + "\n")
+    return p.name
+
+
+# ---- цикл: вход и выход (контур приедит в круге 56) ----
+def begin_cycle(goal, target_path, now=None, data_dir=None, logs_dir=None,
+                critical=False):
+    """Вход в самостройку: лимиты, вето, регистрация, лог."""
+    ok, why = can_start(now, critical, data_dir)
+    if not ok:
+        log_event("отказ", goal=goal, detail=why, logs_dir=logs_dir)
+        return False, why
+    ask, reason = veto(target_path)
+    if ask:
+        log_event("вето", goal=goal, detail=reason, logs_dir=logs_dir)
+        return False, "Шаг опасен (" + reason + "). Продолжить?"
+    register_start(goal, now, data_dir)
+    log_event("начало", goal=goal, detail=str(target_path), logs_dir=logs_dir)
+    return True, "можно"
+
+
+def finish_cycle(goal, found, done, worked, lesson, artifacts=None,
+                 data_dir=None, logs_dir=None):
+    """Выход: отчёт-артефакт, урок, дневник, лог. Возвращает имя отчёта."""
+    rep = write_report(found, done, worked, lesson, artifacts, goal, data_dir)
+    write_lesson("самостройка", lesson, data_dir)
+    diary_line(goal + " — " + worked, data_dir=data_dir)
+    log_event("отчёт", goal=goal, detail=rep, result="готово", logs_dir=logs_dir)
+    return rep
+
+
+# >>> самостройка: контур цикла (круг 57)
+
+
+def observe_house(data_dir=None):
+    """Наблюдение: короткая сводка здоровья дома. Только чтение."""
+    found = []
+    try:
+        found.append("core/: " + str(len(list((HOME / "core").glob("*.py")))) + " py")
+    except Exception:
+        pass
+    try:
+        found.append("tests/: " + str(len(list((HOME / "tests").glob("test_*.py")))) + " тестов")
+    except Exception:
+        pass
+    try:
+        h = HOME / "data" / "history.json"
+        if h.exists():
+            found.append("history.json: " + str(h.stat().st_size) + " байт")
+    except Exception:
+        pass
+    found.append("открытых недугов: " + str(len(open_weak_spots(data_dir))))
+    return found
+
+
+def tick(data_dir=None, logs_dir=None, now=None):
+    """Один цикл самостройки (вживлён кругом 57). Возвращает (статус, текст).
+
+    Щадящий режим (по умолчанию): наблюдаю, пишу отчёт/урок/дневник,
+    дом не правлю — внедрение ждёт слова Создателя (флаг
+    «щадящий_режим»: false в data/selfbuild_state.json). Отказы
+    (перерыв, тихий час) возвращаю тихо: тик дома зовёт часто,
+    лог не спамлю.
+    """
+    now = now or datetime.now()
+    ok, why = can_start(now, data_dir=data_dir)
+    if not ok:
+        return "отказ", why
+    spot = claim_top_weak_spot(data_dir)
+    if spot:
+        goal = ("недуг №" + str(spot.get("id", "?")) + ": "
+                + str(spot.get("слабое_место", "")))
+    else:
+        goal = "щадящее наблюдение дома"
+    ok2, why2 = begin_cycle(goal, "data/weak_spots.json", now=now,
+                            data_dir=data_dir, logs_dir=logs_dir)
+    if not ok2:
+        return "отказ", why2
+    found = observe_house(data_dir)
+    st = load_state(data_dir)
+    gentle = st.get("щадящий_режим", True)
+    if gentle:
+        done = ["внедрение отложено: щадящий режим — жду слова Создателя"]
+        worked = "наблюдение без вмешательства"
+    else:
+        done = ["полный контур (песочница + броня) приедет следующим кругом"]
+        worked = "переход в рабочий режим"
+    lesson = "самостройка: " + goal + " — " + worked
+    if spot:
+        lesson += "; недуг остаётся открытым до настоящего внедрения"
+    rep = finish_cycle(goal, found, done, worked, lesson,
+                       artifacts=[], data_dir=data_dir, logs_dir=logs_dir)
+    return "цикл", rep
+# <<< самостройка: контур цикла (круг 57)

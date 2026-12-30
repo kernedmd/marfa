@@ -1,0 +1,108 @@
+{
+ "files": {
+  "docs/ADR.md": {
+   "mtime": 1794502556.0,
+   "chunks": 5
+  },
+  "docs/ARCHITECT_LOG.md": {
+   "mtime": 1797493339.752138,
+   "chunks": 40
+  },
+  "docs/BACKLOG.md": {
+   "mtime": 1796422699.5874376,
+   "chunks": 4
+  },
+  "docs/BACKLOG_v9_4.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 30
+  },
+  "docs/GITHUB_PUSH.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 5
+  },
+  "docs/MASTER_TZ.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 40
+  },
+  "docs/MASTER_TZ_v9_3.md": {
+   "mtime": 1794502556.0,
+   "chunks": 19
+  },
+  "docs/RAM_AUDIT.md": {
+   "mtime": 1794502556.0,
+   "chunks": 2
+  },
+  "docs/ROADMAP_30.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 40
+  },
+  "docs/ROADMAP_v9_4.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 12
+  },
+  "docs/SUPER_PROMPT_V2_2.md": {
+   "mtime": 1796142916.5380692,
+   "chunks": 18
+  },
+  "docs/SYNC_PROTOCOL_v1.md": {
+   "mtime": 1797493339.7531343,
+   "chunks": 26
+  },
+  "docs/АРСЕНАЛ_МОДЕЛЕЙ.md": {
+   "mtime": 1795548970.6066298,
+   "chunks": 7
+  },
+  "docs/ВЕРДИКТ_БАТАРЕИ.md": {
+   "mtime": 1795261592.2794745,
+   "chunks": 5
+  },
+  "docs/Марфа_Доктрина_v1.md": {
+   "mtime": 1796142916.5536902,
+   "chunks": 27
+  },
+  "docs/РУКОВОДСТВО_СОЗДАТЕЛЯ.md": {
+   "mtime": 1795364806.107901,
+   "chunks": 29
+  },
+  "docs/СТАТУС_ДОМА.md": {
+   "mtime": 1796561733.0078607,
+   "chunks": 40
+  },
+  "docs/empty.md": {
+   "mtime": 1797281785.042139,
+   "chunks": 0
+  },
+  "docs/ТЗ_Глаза_v1.md": {
+   "mtime": 1796142916.5536902,
+   "chunks": 33
+  },
+  "docs/ТЗ_Руки_v1.md": {
+   "mtime": 1795347269.391678,
+   "chunks": 12
+  },
+  "docs/ТЗ_Руки_v2.md": {
+   "mtime": 1795347269.391678,
+   "chunks": 14
+  },
+  "docs/ТЗ_Самолечение_v1.md": {
+   "mtime": 1795344661.7020998,
+   "chunks": 7
+  },
+  "README.md": {
+   "mtime": 1796142916.522416,
+   "chunks": 5
+  },
+  "docs/ПРОТОКОЛ_ПРИЁМКИ.md": {
+   "mtime": 1795464670.1031275,
+   "chunks": 8
+  },
+  "README_УСТАНОВКА.md": {
+   "mtime": 1796142916.522416,
+   "chunks": 8
+  },
+  "docs/ТЗ_Голос_v2.md": {
+   "mtime": 1795594798.39871,
+   "chunks": 14
+  }
+ }
+}

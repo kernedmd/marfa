@@ -1,0 +1,1702 @@
+[
+ {
+  "ts": "2026-11-24 23:41:56",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\dreams.md": {
+    "size": 717,
+    "sha256": "c00d706928d34d0f"
+   },
+   "diary\\musings.md": {
+    "size": 942,
+    "sha256": "a0d58ec03b19d11f"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 184429,
+    "sha256": "e05b2223143f65a7"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-25 23:25:22",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\dreams.md": {
+    "size": 1190,
+    "sha256": "7f4804d16c653f4e"
+   },
+   "diary\\musings.md": {
+    "size": 2015,
+    "sha256": "f09cfef64008adea"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 206599,
+    "sha256": "b5a42c758a3abef9"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-26 23:25:44",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\dreams.md": {
+    "size": 1675,
+    "sha256": "96187ba8292627e7"
+   },
+   "diary\\musings.md": {
+    "size": 3322,
+    "sha256": "da6a9dd10b97d15d"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 207951,
+    "sha256": "012066f046754c5a"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-27 23:25:57",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\dreams.md": {
+    "size": 2158,
+    "sha256": "2338da5dd83131a2"
+   },
+   "diary\\musings.md": {
+    "size": 4235,
+    "sha256": "4a1cbd173ed57a62"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 211722,
+    "sha256": "f75af4b438cb4c6a"
+   },
+   "dialog\\session_voice.json": {
+    "size": 6496,
+    "sha256": "69886cd228c0de39"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-28 23:25:17",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\dreams.md": {
+    "size": 2708,
+    "sha256": "105c1bd78e3f25e8"
+   },
+   "diary\\musings.md": {
+    "size": 4476,
+    "sha256": "ba5fec577bc5138a"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 222626,
+    "sha256": "5aca477c95774cf7"
+   },
+   "dialog\\session_voice.json": {
+    "size": 6496,
+    "sha256": "69886cd228c0de39"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-29 23:25:58",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 3216,
+    "sha256": "411a367228690ff2"
+   },
+   "diary\\musings.md": {
+    "size": 4712,
+    "sha256": "80abdd43784725e7"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 243739,
+    "sha256": "c02cfe43071d6db7"
+   },
+   "dialog\\session_voice.json": {
+    "size": 7947,
+    "sha256": "4521f83a09d94b4e"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-11-30 23:25:11",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 3722,
+    "sha256": "37a2e2d14b6bd4f2"
+   },
+   "diary\\musings.md": {
+    "size": 6083,
+    "sha256": "3076e3dd092f8414"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 241386,
+    "sha256": "97738642d9f8463c"
+   },
+   "dialog\\session_voice.json": {
+    "size": 11325,
+    "sha256": "c0cae9a01b919d69"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-01 23:25:45",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 4167,
+    "sha256": "fc9e68436aed3f40"
+   },
+   "diary\\musings.md": {
+    "size": 7169,
+    "sha256": "53cb6b823b196ad2"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 239110,
+    "sha256": "b35df3c9acfd2bca"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-02 23:32:42",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 4647,
+    "sha256": "2a9e7b037c455395"
+   },
+   "diary\\musings.md": {
+    "size": 8015,
+    "sha256": "25c446fc681a7cf0"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 239110,
+    "sha256": "b35df3c9acfd2bca"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-03 23:25:18",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 5132,
+    "sha256": "51733e027b455a23"
+   },
+   "diary\\musings.md": {
+    "size": 8796,
+    "sha256": "9eb0e05814d17a5f"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 239447,
+    "sha256": "95093fb166c58d41"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-06 23:25:51",
+  "files": {
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 6012,
+    "sha256": "1df156a17e654a9c"
+   },
+   "diary\\musings.md": {
+    "size": 10111,
+    "sha256": "2ec1720d915b675c"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 485006,
+    "sha256": "529e872b684312df"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-07 23:25:25",
+  "files": {
+   "memory\\memory.json": {
+    "size": 350,
+    "sha256": "5c440da888a1b9c5"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 6353,
+    "sha256": "9f8bac24a1310335"
+   },
+   "diary\\musings.md": {
+    "size": 11656,
+    "sha256": "339c74183562c416"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 549061,
+    "sha256": "3e616f91335f76eb"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-08 23:25:43",
+  "files": {
+   "memory\\memory.json": {
+    "size": 350,
+    "sha256": "5c440da888a1b9c5"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 6750,
+    "sha256": "60dc152d1ecd1faa"
+   },
+   "diary\\musings.md": {
+    "size": 12400,
+    "sha256": "11135106989b9aab"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 3765,
+    "sha256": "211b161b41bcaf12"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-09 23:40:56",
+  "files": {
+   "memory\\memory.json": {
+    "size": 350,
+    "sha256": "5c440da888a1b9c5"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 7633,
+    "sha256": "2aec98efb82edbc5"
+   },
+   "diary\\musings.md": {
+    "size": 15548,
+    "sha256": "e990a3f4b130e874"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 34890,
+    "sha256": "81eb53dc1b2d0666"
+   },
+   "dialog\\session_voice.json": {
+    "size": 13253,
+    "sha256": "c68e932bd67b2e6a"
+   }
+  },
+  "labels": {
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-17 23:25:14",
+  "files": {
+   "memory\\memory.json": {
+    "size": 193664,
+    "sha256": "813c40c134f2749b"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 7633,
+    "sha256": "2aec98efb82edbc5"
+   },
+   "diary\\musings.md": {
+    "size": 15548,
+    "sha256": "e990a3f4b130e874"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 186488,
+    "sha256": "fad021f0263840a5"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-18 23:25:10",
+  "files": {
+   "memory\\memory.json": {
+    "size": 193664,
+    "sha256": "813c40c134f2749b"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 7633,
+    "sha256": "2aec98efb82edbc5"
+   },
+   "diary\\musings.md": {
+    "size": 15548,
+    "sha256": "e990a3f4b130e874"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 186488,
+    "sha256": "fad021f0263840a5"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-19 23:25:21",
+  "files": {
+   "rules.json": {
+    "size": 385,
+    "sha256": "8b6b334af177b99f"
+   },
+   "memory\\memory.json": {
+    "size": 194936,
+    "sha256": "91309777e92b8932"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\dreams.md": {
+    "size": 7633,
+    "sha256": "2aec98efb82edbc5"
+   },
+   "diary\\musings.md": {
+    "size": 15548,
+    "sha256": "e990a3f4b130e874"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 290116,
+    "sha256": "0f9ac2a9b4d9df9b"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "rules.json": "правила дома (№40)",
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-20 23:25:51",
+  "files": {
+   "rules.json": {
+    "size": 548,
+    "sha256": "e558c400d2d08acc"
+   },
+   "memory\\memory.json": {
+    "size": 195299,
+    "sha256": "bb0c5b3b64624d04"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\2026-12-20.md": {
+    "size": 2929,
+    "sha256": "14eb3643a30a6330"
+   },
+   "diary\\dreams.md": {
+    "size": 8775,
+    "sha256": "846c415da740ad95"
+   },
+   "diary\\musings.md": {
+    "size": 19647,
+    "sha256": "ca420d176c1a744c"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 320516,
+    "sha256": "6c5b8435215574c2"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "rules.json": "правила дома (№40)",
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\2026-12-20.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-21 23:25:40",
+  "files": {
+   "rules.json": {
+    "size": 548,
+    "sha256": "e558c400d2d08acc"
+   },
+   "memory\\memory.json": {
+    "size": 195299,
+    "sha256": "bb0c5b3b64624d04"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\2026-12-20.md": {
+    "size": 2929,
+    "sha256": "14eb3643a30a6330"
+   },
+   "diary\\2026-12-21.md": {
+    "size": 2369,
+    "sha256": "a8874cb878652c0e"
+   },
+   "diary\\dreams.md": {
+    "size": 10006,
+    "sha256": "701e5da53ca8f4ce"
+   },
+   "diary\\musings.md": {
+    "size": 25103,
+    "sha256": "9732dad24ab940d7"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 320516,
+    "sha256": "6c5b8435215574c2"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "rules.json": "правила дома (№40)",
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\2026-12-20.md": "дневники и мысли",
+   "diary\\2026-12-21.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ },
+ {
+  "ts": "2026-12-22 23:25:56",
+  "files": {
+   "rules.json": {
+    "size": 548,
+    "sha256": "e558c400d2d08acc"
+   },
+   "memory\\memory.json": {
+    "size": 195299,
+    "sha256": "bb0c5b3b64624d04"
+   },
+   "diary\\2026-11-21.md": {
+    "size": 1165,
+    "sha256": "cf932d1356fa2bf1"
+   },
+   "diary\\2026-11-22.md": {
+    "size": 928,
+    "sha256": "a125531277dee635"
+   },
+   "diary\\2026-11-23.md": {
+    "size": 1400,
+    "sha256": "a6337bef642cad8a"
+   },
+   "diary\\2026-11-24.md": {
+    "size": 1286,
+    "sha256": "0322bc28bdb18b89"
+   },
+   "diary\\2026-11-25.md": {
+    "size": 1438,
+    "sha256": "b5622d5b04468b9c"
+   },
+   "diary\\2026-11-26.md": {
+    "size": 1035,
+    "sha256": "7f1fa026458fbd1d"
+   },
+   "diary\\2026-11-27.md": {
+    "size": 1400,
+    "sha256": "488436162343c376"
+   },
+   "diary\\2026-11-28.md": {
+    "size": 1442,
+    "sha256": "00b2784624479741"
+   },
+   "diary\\2026-11-29.md": {
+    "size": 1296,
+    "sha256": "53b6a39d200b867e"
+   },
+   "diary\\2026-12-20.md": {
+    "size": 2929,
+    "sha256": "14eb3643a30a6330"
+   },
+   "diary\\2026-12-21.md": {
+    "size": 2369,
+    "sha256": "a8874cb878652c0e"
+   },
+   "diary\\2026-12-22.md": {
+    "size": 2189,
+    "sha256": "28026d031b2f0457"
+   },
+   "diary\\dreams.md": {
+    "size": 10799,
+    "sha256": "90ce0ee939e12df1"
+   },
+   "diary\\musings.md": {
+    "size": 30000,
+    "sha256": "66e8c35c5801b686"
+   },
+   "diary\\night_reading.md": {
+    "size": 7226,
+    "sha256": "19c5321db3f595bf"
+   },
+   "diary\\reflections.md": {
+    "size": 1183,
+    "sha256": "5c678e8148608938"
+   },
+   "dialog\\session_s1795261660255-maucbqfn.json": {
+    "size": 607268,
+    "sha256": "849f1a379d376dea"
+   },
+   "dialog\\session_s1796761047404-ec84ryij.json": {
+    "size": 5785,
+    "sha256": "33abba17d4896c4c"
+   },
+   "dialog\\session_s1796761917015-oo792r8t.json": {
+    "size": 319907,
+    "sha256": "5eede1f80b470164"
+   },
+   "dialog\\session_voice.json": {
+    "size": 19722,
+    "sha256": "d9c44d6ff1e6ff3b"
+   }
+  },
+  "labels": {
+   "rules.json": "правила дома (№40)",
+   "memory\\memory.json": "память",
+   "diary\\2026-11-21.md": "дневники и мысли",
+   "diary\\2026-11-22.md": "дневники и мысли",
+   "diary\\2026-11-23.md": "дневники и мысли",
+   "diary\\2026-11-24.md": "дневники и мысли",
+   "diary\\2026-11-25.md": "дневники и мысли",
+   "diary\\2026-11-26.md": "дневники и мысли",
+   "diary\\2026-11-27.md": "дневники и мысли",
+   "diary\\2026-11-28.md": "дневники и мысли",
+   "diary\\2026-11-29.md": "дневники и мысли",
+   "diary\\2026-12-20.md": "дневники и мысли",
+   "diary\\2026-12-21.md": "дневники и мысли",
+   "diary\\2026-12-22.md": "дневники и мысли",
+   "diary\\dreams.md": "дневники и мысли",
+   "diary\\musings.md": "дневники и мысли",
+   "diary\\night_reading.md": "дневники и мысли",
+   "diary\\reflections.md": "дневники и мысли",
+   "dialog\\session_s1795261660255-maucbqfn.json": "разговоры",
+   "dialog\\session_s1796761047404-ec84ryij.json": "разговоры",
+   "dialog\\session_s1796761917015-oo792r8t.json": "разговоры",
+   "dialog\\session_voice.json": "разговоры"
+  }
+ }
+]

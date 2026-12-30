@@ -1,0 +1,6 @@
+{
+  "action": "heal",
+  "service": "panel",
+  "why": "пример: так Марфа просит лечение (слова, не код)",
+  "requested_by": "marfa"
+}

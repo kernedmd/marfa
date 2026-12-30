@@ -1,0 +1,7 @@
+Музей круга 71 «СВОБОДА» — снимок «до операции».
+Восстановление: python k71_svoboda.py --откат
+Файлы под защитой:
+  marfa_repair_13.py
+  marfa_repair_14.py
+  marfa_repair_8.py
+  marfa_repair_9.py

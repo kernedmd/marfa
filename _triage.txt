@@ -1,0 +1,74 @@
+FFF                                                                      [100%]
+================================== FAILURES ===================================
+________________ test_web_chat_writes_dialog_and_returns_reply ________________
+
+home = WindowsPath('C:/Users/User/AppData/Local/Temp/pytest-of-User/pytest-119/test_web_chat_writes_dialog_an0')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x000001AF39C7AC90>
+
+    def test_web_chat_writes_dialog_and_returns_reply(home, monkeypatch):
+        import web.app as webapp
+        from core.agent import Reply
+    
+        class FakeAgent:
+            def handle(self, text, history=None):
+                FakeAgent.seen = (text, history)
+                return Reply("ответ Марфы: " + text)
+    
+        monkeypatch.setattr(webapp, "Agent", lambda: FakeAgent())
+        monkeypatch.setattr(webapp, "DIALOGS", DialogStore(home / "data" / "dialog"))
+        client = webapp.app.test_client()
+    
+        r = client.post("/api/chat", json={"text": "привет", "session": "panel1"})
+>       assert r.status_code == 200
+E       assert 500 == 200
+E        +  where 500 = <WrapperTestResponse streamed [500 INTERNAL SERVER ERROR]>.status_code
+
+tests\test_dialog.py:216: AssertionError
+__________________ test_chat_roundtrip_numbers_and_reply_to ___________________
+
+    def test_chat_roundtrip_numbers_and_reply_to():
+        c = _client()
+        try:
+            r1 = c.post("/api/chat", json={"text": "первый вопрос",
+                                           "session": "test_k58_a"})
+            d1 = r1.get_json()
+            assert r1.status_code == 200, d1
+            assert d1["номер_вопроса"] == 1 and d1["номер_ответа"] == 2, d1
+            r2 = c.post("/api/chat", json={"text": "второй — ответ на первый",
+                                           "session": "test_k58_a",
+                                           "reply_to": 1})
+            d2 = r2.get_json()
+            assert d2["родитель"] == 1, d2
+            assert d2["номер_вопроса"] == 3 and d2["номер_ответа"] == 4, d2
+            from core import agent
+>           assert agent.LAST["reply_to"] == 1, agent.LAST
+                   ^^^^^^^^^^
+E           AttributeError: module 'core.agent' has no attribute 'LAST'
+
+tests\test_dialog_k58.py:67: AttributeError
+_________________________ test_no_arg_organ_no_nudge __________________________
+
+agent = <core.agent.Agent object at 0x000001AF49531390>
+srv = <tests.fake_llama_server.FakeLlamaServer object at 0x000001AF3A22B150>
+
+    def test_no_arg_organ_no_nudge(agent, srv):
+        """ЛЕЧЕНИЕ 20.12: безаргументный орган не получает укол Ф80 —
+        мозг зовётся ОДИН раз, диспетчер едет сразу; ход не сгорает
+        в переспросе «ответь текстом»."""
+        srv.script = [
+            json.dumps({"action": {"tool": "camera", "args": {}}},
+                       ensure_ascii=False),
+        ]
+        r = agent.handle("я предлагаю новое правило, найди изъян")
+>       assert len(srv.calls) == 1            # переспроса-укола НЕ было
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^
+E       AssertionError: assert 2 == 1
+E        +  where 2 = len([{'messages': [{'role': 'system', 'content': 'Ты — Марфа, домашний ИИ-организм в доме Создателя. Отвечай строго JSON: ...или честно назови блокер.]'}], 'temperature': 0.7, 'max_tokens': 320, 'response_format': {'type': 'json_object'}, ...}])
+E        +    where [{'messages': [{'role': 'system', 'content': 'Ты — Марфа, домашний ИИ-организм в доме Создателя. Отвечай строго JSON: ...или честно назови блокер.]'}], 'temperature': 0.7, 'max_tokens': 320, 'response_format': {'type': 'json_object'}, ...}] = <tests.fake_llama_server.FakeLlamaServer object at 0x000001AF3A22B150>.calls
+
+tests\test_diet_circle.py:312: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_dialog.py::test_web_chat_writes_dialog_and_returns_reply - ...
+FAILED tests/test_dialog_k58.py::test_chat_roundtrip_numbers_and_reply_to - A...
+FAILED tests/test_diet_circle.py::test_no_arg_organ_no_nudge - AssertionError...
+3 failed in 103.06s (0:01:43)

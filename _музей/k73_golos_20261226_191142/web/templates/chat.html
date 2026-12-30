@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Марфа</title>
+<style>
+body { font-family: Arial; background: var(--bg); color: var(--text); margin: 0; display: flex; flex-direction: column; height: 100vh;
+--bg:#0d1117; --hdr:#161b22; --card:#21262d; --border:#30363d; --text:#c9d1d9; --input:#0d1117; }
+body.light { --bg:#f6f8fa; --hdr:#eaeef2; --card:#ffffff; --border:#d0d7de; --text:#1f2328; --input:#ffffff; }
+header { padding: 15px; background: var(--hdr); border-bottom: 1px solid var(--border); font-size: 18px; font-weight: bold;
+display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.widgets { font-size: 13px; font-weight: normal; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #6e7681; }
+.dot.ok { background: #2ea043; } .dot.down { background: #d29922; }
+#theme, #eye, #archive-btn, #reload-btn, #tts { padding: 6px 12px; font-size: 13px; font-weight: normal; background: var(--card); color: var(--text);
+border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+#theme:hover, #eye:hover, #archive-btn:hover, #reload-btn:hover, #tts:hover { background: #30363d; }
+#tts.on { border-color: #2ea043; color: #7fd88f; }
+#tts:disabled, #eye:disabled { opacity: 0.5; cursor: wait; }
+#chat { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.msg { padding: 10px 15px; border-radius: 10px; max-width: 70%; line-height: 1.4; white-space: pre-wrap; }
+.user { background: #1f6feb; color: white; align-self: flex-end; }
+.ai { background: var(--card); border: 1px solid var(--border); color: var(--text); align-self: flex-start; }
+.ai code { background: rgba(110,118,129,0.3); border-radius: 4px; padding: 1px 5px; font-family: Consolas, monospace; font-size: 0.95em; }
+.ai pre { background: var(--input); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+overflow-x: auto; white-space: pre-wrap; margin: 6px 0; }
+.ai pre code { background: none; padding: 0; }
+.ai h3, .ai h4, .ai h5 { margin: 8px 0 4px; }
+.ai p { margin: 4px 0; }
+.ai ul, .ai ol { margin: 4px 0; padding-left: 22px; }
+#input-area { padding: 15px; background: var(--hdr); display: flex; gap: 10px; align-items: flex-end; }
+#inp-wrap { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+textarea#inp { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--input); color: var(--text); outline: none; resize: none; overflow-y: auto; max-height: 200px; line-height: 1.4; box-sizing: border-box; font-family: inherit; font-size: inherit; }
+textarea#inp:focus { border-color: #1f6feb; }
+#file-preview { font-size: 12px; color: #8b949e; background: rgba(255,255,255,0.03); padding: 6px 10px; border-radius: 6px; display: none; align-items: center; gap: 8px; }
+#file-preview.show { display: flex; }
+#file-preview .fname { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#file-preview .fsize { color: #6e7681; }
+#file-preview .fclear { cursor: pointer; color: #f85149; font-weight: bold; padding: 0 4px; }
+#file-preview .fclear:hover { color: #ff7b72; }
+button.send-btn { padding: 12px 20px; background: #238636; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin-bottom: 0; }
+button.send-btn:hover { background: #2ea043; }
+#attach-btn { padding: 10px 14px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 16px; margin-bottom: 0; }
+#attach-btn:hover { background: #30363d; }
+.meta { font-size: 11px; color: #6e7681; align-self: center; }
+.typing { background: var(--card); border: 1px dashed var(--border); color: var(--text);
+align-self: flex-start; padding: 10px 15px; border-radius: 10px; font-size: 13px; }
+.typing .dots::after { content: ''; animation: dots 1.2s steps(4, end) infinite; }
+@keyframes dots { 0% { content: ''; } 25% { content: '.'; } 50% { content: '..'; } 75% { content: '...'; } }
+.typing .stage { display: block; margin-top: 4px; opacity: 0.75; max-width: 320px; }
+.typing .preview { display: block; margin-top: 6px; max-width: 340px;
+font-style: italic; opacity: 0.9; white-space: pre-wrap;
+border-left: 2px solid var(--border); padding-left: 8px; }
+.stamp { font-size: 11px; color: #6e7681; align-self: flex-start; margin-top: -6px; padding-left: 8px; }
+.vt { font-size: 11px; color: #6e7681; align-self: flex-end; margin-top: -6px; padding-right: 8px; }
+#eye:disabled { opacity: 0.5; cursor: wait; }
+#mic-btn { padding: 10px 14px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 16px; margin-bottom: 0; }
+#mic-btn:hover { background: #30363d; }
+#mic-btn.rec { background: #da3633; border-color: #ff7b72; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(218,54,51,0.5); } 50% { box-shadow: 0 0 0 6px rgba(218,54,51,0); } }
+#mic-dev { max-width: 150px; font-size: 12px; padding: 6px; background: var(--card); color: var(--text);
+border: 1px solid var(--border); border-radius: 8px; margin-bottom: 0; display: none; }
+#mic-dev.show { display: block; }
+#mic-row { font-size: 12px; color: #8b949e; background: rgba(218,54,51,0.06); border: 1px solid rgba(218,54,51,0.3);
+padding: 6px 10px; border-radius: 6px; display: none; align-items: center; gap: 8px; }
+#mic-row.show { display: flex; }
+#mic-bar { flex: 1; height: 8px; min-width: 100px; border-radius: 4px; background: var(--input);
+border: 1px solid var(--border); overflow: hidden; }
+#mic-bar i { display: block; height: 100%; width: 0%; background: #2ea043; transition: width .1s linear; }
+#mic-time { font-family: Consolas, monospace; font-size: 12px; color: #6e7681; min-width: 38px; text-align: right; }
+.saybtn { display: inline-block; margin-top: 6px; margin-left: 4px; padding: 1px 8px; font-size: 12px;
+border: 1px solid var(--border); border-radius: 10px; cursor: pointer;
+color: var(--text); background: rgba(255,255,255,0.04); user-select: none; }
+.saybtn:hover { background: #30363d; }
+/* КРУГ 58 (ТЗ «Живой диалог»): номера, «Ответить», прогресс-карточки */
+.mnum { display: inline-block; margin-left: 8px; padding: 0 6px; font-size: 11px;
+color: #6e7681; border: 1px solid var(--border); border-radius: 6px; vertical-align: middle; }
+.mnum.rparent { color: #39c5cf; }
+.replybtn { display: inline-block; margin-left: 8px; padding: 0 8px; font-size: 11px;
+color: #58a6ff; cursor: pointer; border: 1px solid var(--border); border-radius: 6px; }
+.replybtn:hover { background: #30363d; }
+.pcard { align-self: flex-start; max-width: 70%; padding: 6px 12px; font-size: 12px;
+color: #39c5cf; background: var(--card); border: 1px dashed #39c5cf; border-radius: 10px; }
+#reply-chip { display: none; align-items: center; gap: 8px; padding: 4px 10px; margin: 4px 0;
+font-size: 12px; color: #39c5cf; background: var(--card); border: 1px dashed #39c5cf; border-radius: 8px; }
+#reply-chip .fclear { cursor: pointer; color: #ff7f7f; }
+#tasks-btn, #sb-btn { padding: 6px 12px; font-size: 13px; font-weight: normal; background: var(--card); color: var(--text);
+border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+#tasks-btn:hover, #sb-btn:hover { background: #30363d; }
+#side-panel { position: fixed; top: 60px; right: 16px; width: 320px; max-height: 70vh; overflow-y: auto;
+background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 12px; z-index: 50; }
+.sp-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sp-head .fclear { cursor: pointer; color: #ff7f7f; }
+.tcard { padding: 8px 10px; margin: 6px 0; border: 1px solid var(--border); border-radius: 8px; }
+.tcard b { display: block; margin-bottom: 4px; }
+.tstat { font-size: 12px; color: #6e7681; }
+.sp-err { color: #ff7f7f; font-size: 13px; }
+.sp-note { font-size: 12px; color: #6e7681; }
+.glance { background: var(--card); border: 1px solid var(--border); color: var(--text);
+align-self: flex-start; padding: 10px 15px; border-radius: 10px; max-width: 70%; }
+.glance img { max-width: 100%; border-radius: 6px; margin-top: 6px; display: block; border: 1px solid var(--border); }
+#token-counter { font-size: 11px; color: #6e7681; padding: 4px 8px; background: rgba(255,255,255,0.03);
+border-radius: 4px; margin-left: 8px; font-family: Consolas, monospace; }
+body.light #token-counter { background: rgba(0,0,0,0.03); }
+.toast { position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+background: #238636; color: white; padding: 10px 20px; border-radius: 8px;
+font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 1000; }
+.toast.show { opacity: 1; }
+.toast.err { background: #da3633; }
+</style>
+</head>
+<body>
+<header>
+<span>Марфа</span>
+<span class="widgets">
+<span class="dot" id="w-panel" title="панель"></span>панель
+<span class="dot" id="w-brain" title="мозг 8082"></span>мозг
+<span class="dot" id="w-eyes" title="глаза 8083"></span>глаза
+<button id="eye" onclick="look()" title="посмотреть на экран одним кликом">глаз</button>
+<button id="tts" onclick="toggleTts()" title="Марфа отвечает голосом в браузере — звук едет через RDP в наушники Создателя">🔇 голос</button>
+<button id="archive-btn" onclick="exportArchive()" title="Скачать архив разговора в JSON (Ctrl+E)">📜 Архив</button>
+<!-- КРУГ 58 (ТЗ «Живой диалог»): карточки задач и состояние самостройки -->
+<button id="tasks-btn" onclick="showTasks()" title="Задачи дома: что строится и сколько шагов готово">🗂 Задачи</button>
+<button id="sb-btn" onclick="showSelfbuild()" title="Самостройка: режим, стоп-слово, последний цикл">🧱 Самостройка</button>
+<button id="reload-btn" onclick="hardReload()" title="Жёсткая перезагрузка без кэша (Ctrl+Shift+R)">🔄</button>
+<button id="theme" onclick="toggleTheme()" title="сменить оформление">день</button>
+<span id="token-counter" title="Всего токенов в сессии">ток: 0</span>
+</span>
+</header>
+<div id="chat"><div class="msg ai">Привет! Я Марфа. Спрашивай что угодно.</div></div>
+<div id="input-area">
+<button id="attach-btn" onclick="document.getElementById('file-input').click()" title="Прикрепить файл (Ctrl+K)">📎</button>
+<button id="mic-btn" onclick="micClick()" title="Сказать голосом (Ctrl+M): микрофон этой машины едет в дом — уши против RDP">🎤</button>
+<select id="mic-dev" onchange="pickMic()" title="Какой микрофон слушать (под RDP выбери свой)"></select>
+<input type="file" id="file-input" style="display:none" onchange="onFileSelected(event)">
+<div id="inp-wrap">
+<!-- КРУГ 58: плашка «ответ на №N» -->
+<div id="reply-chip"><span id="reply-chip-text"></span><span class="fclear" onclick="clearReply()" title="Отменить ответ-на — просто новое сообщение">✕</span></div>
+<div id="file-preview">
+<span class="fname" id="fp-name"></span>
+<span class="fsize" id="fp-size"></span>
+<span class="fclear" onclick="clearFile()" title="Убрать файл">✕</span>
+</div>
+<div id="mic-row">
+<span>🎙 слушаю</span>
+<div id="mic-bar"><i id="mic-bar-i"></i></div>
+<span id="mic-time">0:00</span>
+</div>
+<textarea id="inp" placeholder="Напиши Марфе..." rows="1" onkeydown="if(event.key==='Enter'&&!event.shiftKey&&!event.ctrlKey&&!event.altKey){event.preventDefault();send()}"></textarea>
+</div>
+<button class="send-btn" onclick="send()">Отправить</button>
+</div>
+<div id="toast" class="toast"></div>
+<script>
+let SID = localStorage.getItem('marfa-session');
+if (!SID) {
+SID = 's' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+localStorage.setItem('marfa-session', SID);
+}
+function esc(s) {
+return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+.replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fmtSecs(x) {
+return (Math.round(Number(x || 0) * 10) / 10).toString().replace('.', ',');
+}
+function fmtBytes(n) {
+if (n < 1024) return n + ' Б';
+if (n < 1024*1024) return (n/1024).toFixed(1) + ' КБ';
+return (n/1024/1024).toFixed(2) + ' МБ';
+}
+function addStamp(secs, label, tok, ptok) {
+if (secs === null || secs === undefined) return;
+const c = document.getElementById('chat');
+const d = document.createElement('div');
+d.className = 'stamp';
+d.textContent = fmtSecs(secs) + ' с · ' + (label || '') +
+(tok ? ' · ' + tok + ' ток' : '') +
+(ptok && ptok >= 1000 ? ' · промпт ' + ptok : '');
+c.appendChild(d);
+c.scrollTop = c.scrollHeight;
+}
+function add(role, text, html, noSay) {
+const c = document.getElementById('chat');
+const d = document.createElement('div');
+d.className = 'msg ' + (role === 'user' ? 'user' : 'ai');
+if (role === 'ai' && html) d.innerHTML = html;
+else d.textContent = text;
+if (role === 'ai' && text && !noSay) {
+const b = document.createElement('span');
+b.className = 'saybtn';
+b.title = 'произнеси вслух (голос Марфы)';
+b.textContent = '🔊';
+b.onclick = () => speakText(text);
+d.appendChild(b);
+}
+c.appendChild(d);
+c.scrollTop = c.scrollHeight;
+return d;
+}
+// КРУГ 58 (ТЗ «Живой диалог», 24.12.2026): номера, «Ответить», прогресс
+let replyTo = null, lastUserEl = null;
+function decorateMsg(el, info) {
+if (!el || !info) return;
+const n = parseInt(info.номер);
+if (!n) return;
+const num = document.createElement('span');
+num.className = 'mnum';
+num.textContent = '№' + n;
+el.appendChild(num);
+if (info.родитель) {
+const rp = document.createElement('span');
+rp.className = 'mnum rparent';
+rp.textContent = '↩ №' + parseInt(info.родитель);
+el.appendChild(rp);
+}
+const rb = document.createElement('span');
+rb.className = 'replybtn';
+rb.textContent = 'Ответить';
+rb.title = 'ответить на №' + n;
+rb.onclick = () => setReply(n, info.text || '');
+el.appendChild(rb);
+}
+function setReply(n, text) {
+replyTo = parseInt(n) || null;
+const chip = document.getElementById('reply-chip');
+if (!chip) return;
+const t = String(text || '');
+document.getElementById('reply-chip-text').textContent =
+'ответ на №' + replyTo + (t ? ': «' + t.slice(0, 40) + (t.length > 40 ? '…' : '') + '»' : '');
+chip.style.display = 'flex';
+document.getElementById('inp').focus();
+}
+function clearReply() {
+replyTo = null;
+const chip = document.getElementById('reply-chip');
+if (chip) chip.style.display = 'none';
+}
+function addProgressCard(t) {
+const c = document.getElementById('chat');
+const d = document.createElement('div');
+d.className = 'pcard';
+d.textContent = String(t.text || '⟳');
+if (t.номер) {
+const num = document.createElement('span');
+num.className = 'mnum';
+num.textContent = '№' + t.номер;
+d.appendChild(num);
+}
+c.appendChild(d);
+c.scrollTop = c.scrollHeight;
+}
+function closeSide() {
+const p = document.getElementById('side-panel');
+if (p) p.remove();
+}
+function openSide(title, html) {
+closeSide();
+const p = document.createElement('div');
+p.id = 'side-panel';
+p.innerHTML = '<div class="sp-head"><b>' + esc(title) + '</b>' +
+'<span class="fclear" onclick="closeSide()" title="закрыть">✕</span></div>' +
+'<div class="sp-body">' + html + '</div>';
+document.body.appendChild(p);
+}
+async function showTasks() {
+try {
+const d = await fetch('/api/tasks').then(r => r.json());
+const list = d['задачи'] || [];
+let html = '';
+if (d.error) html += '<p class="sp-err">' + esc(d.error) + '</p>';
+if (!list.length) html += '<p>Открытых задач нет — дом ничего не строит прямо сейчас.</p>';
+list.forEach(z => {
+const done = (z['готово'] || []).length, total = (z['шаги'] || []).length;
+html += '<div class="tcard"><b>' + esc(z['название'] || '?') + '</b>' +
+'<span class="tstat">' + done + ' из ' + total + ' шагов готово</span></div>';
+});
+openSide('Задачи дома', html);
+} catch (e) {
+openSide('Задачи дома', '<p class="sp-err">не получилось: ' + esc(e) + '</p>');
+}
+}
+async function showSelfbuild() {
+try {
+const d = await fetch('/api/selfbuild').then(r => r.json());
+let html = '';
+if (d.error) html += '<p class="sp-err">' + esc(d.error) + '</p>';
+if (!d.жива) html += '<p>Орган самостройки не отвечает (ставили круги 55/57?).</p>';
+html += '<p>стоп-слово: <b>' + (d.стоп ? 'включено — стоит' : 'выключено — работает') + '</b></p>';
+html += '<p>режим: <b>' + (d.щадящий_режим ? 'щадящий (наблюдает, не правит)' : 'полной силы') + '</b></p>';
+if (d.отчёт) html += '<p class="sp-note">последний цикл: ' + esc(d.отчёт) + '</p>';
+openSide('Самостройка', html);
+} catch (e) {
+openSide('Самостройка', '<p class="sp-err">не получилось: ' + esc(e) + '</p>');
+}
+}
+function widget(id, ok) {
+const el = document.getElementById(id);
+if (el) el.className = 'dot ' + (ok ? 'ok' : 'down');
+}
+function refreshWidgets() {
+fetch('/api/health').then(r => r.json()).then(h => {
+widget('w-panel', h.panel); widget('w-brain', h.brain); widget('w-eyes', h.eyes);
+}).catch(() => {});
+}
+setInterval(refreshWidgets, 30000);
+refreshWidgets();
+function applyTheme(t) {
+document.body.className = (t === 'light') ? 'light' : '';
+const b = document.getElementById('theme');
+if (b) b.textContent = (t === 'light') ? 'ночь' : 'день';
+localStorage.setItem('marfa-theme', t);
+}
+function toggleTheme() {
+applyTheme(document.body.className === 'light' ? 'dark' : 'light');
+}
+applyTheme(localStorage.getItem('marfa-theme') || 'dark');
+
+// ---------- КРУГ 48: ГОЛОС ПАНЕЛИ ----------
+// Рот Марфы в браузере Создателя: /api/tts → горло дома (Silero,
+// голос тот же, что у дома — Ф122) → <audio>. Звук едет через RDP
+// в наушники Создателя, даже когда колонки дома молчат.
+let curAudio = null, ttsBusy = false;
+function autoTtsOn() { return localStorage.getItem('marfa-autotts') === '1'; }
+function applyTts() {
+const b = document.getElementById('tts');
+if (!b) return;
+const on = autoTtsOn();
+b.textContent = on ? '🔊 голос' : '🔇 голос';
+b.classList.toggle('on', on);
+}
+function toggleTts() {
+const on = !autoTtsOn();
+localStorage.setItem('marfa-autotts', on ? '1' : '0');
+applyTts();
+if (on) showToast('🔊 теперь отвечаю вслух — прямо здесь');
+}
+applyTts();
+async function speakText(text) {
+text = String(text || '').trim();
+if (!text) return;
+try {
+if (curAudio) { try { curAudio.pause(); } catch (e2) {} curAudio = null; }
+if (ttsBusy) return;
+ttsBusy = true;
+const r = await fetch('/api/tts', {
+method: 'POST', headers: {'Content-Type': 'application/json'},
+body: JSON.stringify({text: text})
+});
+if (!r.ok) {
+let why = 'горло не ответило';
+try { why = (await r.json()).error || why; } catch (e3) {}
+showToast('❌ ' + why, true);
+return;
+}
+const blob = await r.blob();
+const url = URL.createObjectURL(blob);
+curAudio = new Audio(url);
+curAudio.onended = () => { URL.revokeObjectURL(url); curAudio = null; };
+curAudio.onerror = () => { URL.revokeObjectURL(url); curAudio = null; };
+await curAudio.play();
+} catch (e) {
+showToast('❌ голос панели: ' + (e.message || e), true);
+} finally {
+ttsBusy = false;
+}
+}
+
+function hardReload() {
+window.location.href = window.location.pathname + '?_=' + Date.now();
+}
+
+const MAX_FILE = 2 * 1024 * 1024;
+let attachedFile = null;
+
+function onFileSelected(e) {
+const f = e.target.files[0];
+if (!f) return;
+if (f.size > MAX_FILE) {
+showToast('❌ Файл слишком большой (макс. 2 МБ)', true);
+e.target.value = '';
+return;
+}
+const reader = new FileReader();
+reader.onload = function(ev) {
+const b64 = ev.target.result.split(',')[1];
+const isText = isTextFile(f.name);
+attachedFile = { name: f.name, size: f.size, b64: b64, isText: isText };
+document.getElementById('fp-name').textContent = f.name + (isText ? '' : ' (бинарный)');
+document.getElementById('fp-size').textContent = fmtBytes(f.size);
+document.getElementById('file-preview').classList.add('show');
+};
+reader.readAsDataURL(f);
+}
+
+function clearFile() {
+attachedFile = null;
+document.getElementById('file-input').value = '';
+document.getElementById('file-preview').classList.remove('show');
+}
+
+function isTextFile(name) {
+const ext = name.split('.').pop().toLowerCase();
+return ['txt','py','js','json','md','csv','html','htm','css','xml','yaml','yml',
+'log','ini','cfg','sh','bat','ps1','sql','c','cpp','h','java','rb','go','rs',
+'ts','jsx','tsx','vue','php','swift','kt','r','m','pl','lua','conf','env',
+'toml','rst','tex','bib','diff','patch','gitignore','dockerfile','makefile'].includes(ext)
+|| name.toLowerCase().endsWith('dockerfile') || name.toLowerCase().endsWith('makefile');
+}
+
+let totalTokens = 0;
+function updateTokenCounter() {
+const el = document.getElementById('token-counter');
+if (el) el.textContent = 'ток: ' + totalTokens;
+}
+fetch('/api/dialog/' + encodeURIComponent(SID))
+.then(r => r.json())
+.then(d => {
+if (d.turns && d.turns.length) {
+document.getElementById('chat').innerHTML = '';
+d.turns.forEach(t => {
+if (t.тип === 'прогресс') { addProgressCard(t); return; }
+const _el = add(t.role, t.text, t.html);
+decorateMsg(_el, t);
+if (t.role === 'assistant') addStamp(t.secs, t.src_label, t.tok, t.ptok);
+if (t.tok) totalTokens += parseInt(t.tok);
+if (t.ptok) totalTokens += parseInt(t.ptok);
+});
+updateTokenCounter();
+add('meta', '— разговор продолжается, Марфа помнит —');
+}
+}).catch(() => {});
+
+fetch('/api/reminders').then(r => r.json()).then(d => {
+if (d && d.note) add('ai', d.note);
+}).catch(() => {});
+
+let voiceSeq = null, voiceBox = null;
+function voiceTurn(t) {
+if (t.event === 'exchange') {
+const c = document.getElementById('chat');
+const u = document.createElement('div');
+u.className = 'msg user';
+u.textContent = t.phrase;
+const tag = document.createElement('div');
+tag.className = 'vt';
+tag.textContent = t.origin === 'panel' ? 'услышала из браузера' : 'услышала голосом';
+c.appendChild(u); c.appendChild(tag);
+if (t.answer) {
+add('ai', t.answer, t.html);
+addStamp(t.secs, t.src_label || t.src, t.tok, t.ptok);
+if (t.tok) totalTokens += parseInt(t.tok);
+if (t.ptok) totalTokens += parseInt(t.ptok);
+updateTokenCounter();
+if (autoTtsOn()) speakText(t.answer);
+}
+c.scrollTop = c.scrollHeight;
+} else if (t.event === 'skip') {
+add('ai', 'голосом: «' + (t.phrase || 'тишина') + '» — ' + (t.why || 'не зов'), null, true);
+} else {
+add('ai', 'голосом не вышло: ' + (t.error || 'неизвестно почему'), null, true);
+}
+}
+function pollVoice() {
+fetch('/api/voice' + (voiceSeq === null ? '' : '?after=' + voiceSeq))
+.then(r => r.json())
+.then(d => {
+if (!d || d.seq === undefined) return;
+const fresh = voiceSeq === null ? [] : (d.turns || []);
+voiceSeq = d.seq;
+fresh.forEach(voiceTurn);
+if (d.busy && !voiceBox) {
+const c = document.getElementById('chat');
+voiceBox = document.createElement('div');
+voiceBox.className = 'typing';
+voiceBox.innerHTML = '<span class="dots">услышала голосом</span>' +
+'<span class="stage">расшифровываю фразу и думаю…</span>';
+c.appendChild(voiceBox);
+c.scrollTop = c.scrollHeight;
+}
+if ((!d.busy || fresh.length) && voiceBox) {
+voiceBox.remove(); voiceBox = null;
+}
+}).catch(() => {});
+}
+setInterval(pollVoice, 4000);
+pollVoice();
+
+async function look() {
+const btn = document.getElementById('eye');
+if (btn.disabled) return;
+btn.disabled = true;
+const c = document.getElementById('chat');
+const box = document.createElement('div');
+box.className = 'typing';
+box.innerHTML = '<span class="dots">смотрю на экран</span>' +
+'<span class="stage">глаза читают надписи и кнопки…</span>';
+c.appendChild(box);
+c.scrollTop = c.scrollHeight;
+try {
+const r = await fetch('/api/eyes');
+const d = await r.json();
+box.remove();
+const g = document.createElement('div');
+g.className = 'glance';
+if (d.ok) {
+g.innerHTML = '<b>Вижу:</b> ' + esc(d.description) +
+(d.preview ? '<img src="' + d.preview + '" alt="экран">' : '') +
+'<span class="stamp">' + fmtSecs(d.secs) + ' с · глаза</span>';
+} else {
+g.textContent = 'глаза не смогли: ' + (d.error || 'неизвестно почему');
+}
+c.appendChild(g);
+c.scrollTop = c.scrollHeight;
+} catch (e) {
+box.remove();
+add('ai', 'глаза не смогли: ' + e);
+} finally {
+btn.disabled = false;
+}
+}
+
+function thinkingBox() {
+const box = document.createElement('div');
+box.className = 'typing';
+box.innerHTML = '<span class="dots">думает</span> <span id="think-secs">0,0 с</span>' +
+'<span class="stage" id="think-stage"></span>' +
+'<span class="preview" id="think-preview"></span>';
+document.getElementById('chat').appendChild(box);
+document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+return box;
+}
+
+async function classicTurn(t, box, filePayload) {
+const poll = setInterval(() => {
+fetch('/api/progress?session=' + encodeURIComponent(SID))
+.then(r => r.json())
+.then(p => {
+const st = document.getElementById('think-stage');
+if (!st) return;
+if (p.busy) {
+st.textContent = p.mine ? (p.stage || '') : 'отвечает в другом разговоре…';
+}
+const pv = document.getElementById('think-preview');
+if (pv) {
+pv.textContent = (p.busy && p.mine && p.preview) ? p.preview : '';
+if (pv.textContent) {
+document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+}
+}
+}).catch(() => {});
+}, 1500);
+try {
+const body = { text: t, session: SID };
+if (replyTo !== null) body.reply_to = replyTo; // КРУГ 58: классика
+if (filePayload) Object.assign(body, filePayload);
+const r = await fetch('/api/chat', {
+method: 'POST',
+headers: {'Content-Type': 'application/json'},
+body: JSON.stringify(body)
+});
+const d = await r.json();
+const _el = add('ai', d.reply || 'Нет ответа', d.html);
+decorateMsg(_el, {номер: d.номер_ответа});
+if (lastUserEl) decorateMsg(lastUserEl, {номер: d.номер_вопроса, родитель: d.родитель});
+clearReply();
+addStamp(d.secs, d.source_label, d.tok, d.ptok);
+if (d.tok) totalTokens += parseInt(d.tok);
+if (d.ptok) totalTokens += parseInt(d.ptok);
+updateTokenCounter();
+if (autoTtsOn()) speakText(d.reply);
+} finally {
+clearInterval(poll);
+}
+}
+
+async function pickupTurn(t) {
+const deadline = Date.now() + 6 * 60 * 1000;
+while (Date.now() < deadline) {
+try {
+const p = await fetch('/api/progress?session=' + encodeURIComponent(SID)).then(r => r.json());
+if (!p.busy) break;
+} catch (e) { }
+await new Promise(res => setTimeout(res, 1500));
+}
+const d = await fetch('/api/dialog/' + encodeURIComponent(SID)).then(r => r.json());
+const turns = d.turns || [];
+const last = turns.length && turns[turns.length - 1];
+if (last && last.role === 'assistant' && last.text) {
+add('ai', last.text, last.html);
+addStamp(last.secs, last.src_label, last.tok, last.ptok);
+} else {
+add('ai', 'Стрим оборвался, и ответ не доехал — повтори, пожалуйста, вопрос.');
+}
+}
+
+async function send() {
+const i = document.getElementById('inp');
+const t = i.value.trim();
+if (!t && !attachedFile) return;
+let displayText = t;
+if (attachedFile) {
+displayText = (t ? t + '\n' : '') + '📎 ' + attachedFile.name + ' (' + fmtBytes(attachedFile.size) + ')';
+}
+lastUserEl = add('user', displayText);
+i.value = '';
+
+let filePayload = null;
+if (attachedFile) {
+filePayload = {
+file_name: attachedFile.name,
+file_b64: attachedFile.b64,
+file_is_text: attachedFile.isText
+};
+}
+
+const box = thinkingBox();
+const sentAt = Date.now();
+const chatEl = document.getElementById('chat');
+const tick = setInterval(() => {
+const el = document.getElementById('think-secs');
+if (el) el.textContent = fmtSecs((Date.now() - sentAt) / 1000) + ' с';
+}, 500);
+let started = false;
+try {
+try {
+const body = { text: t || '(файл без текста)', session: SID };
+if (replyTo !== null) body.reply_to = replyTo; // КРУГ 58: стрим
+if (filePayload) Object.assign(body, filePayload);
+const r = await fetch('/api/chat/stream', {
+method: 'POST',
+headers: {'Content-Type': 'application/json'},
+body: JSON.stringify(body)
+});
+const ct = r.headers.get('content-type') || '';
+if (!r.ok || ct.indexOf('event-stream') < 0 || !r.body || !r.body.getReader) {
+throw new Error('стрим не открыт');
+}
+started = true;
+const reader = r.body.getReader();
+const dec = new TextDecoder();
+let buf = '', done = false;
+while (!done) {
+const {value, done: ended} = await reader.read();
+if (ended) break;
+buf += dec.decode(value, {stream: true});
+let cut;
+while ((cut = buf.indexOf('\n')) >= 0) {
+const frame = buf.slice(0, cut);
+buf = buf.slice(cut + 2);
+const line = frame.split('\n').find(l => l.indexOf('data:') === 0);
+if (!line) continue;
+let d;
+try { d = JSON.parse(line.slice(5)); } catch (e) { continue; }
+if (d.type === 'stage') {
+const st = document.getElementById('think-stage');
+if (st) st.textContent = d.text || '';
+} else if (d.type === 'preview') {
+const pv = document.getElementById('think-preview');
+if (pv) {
+pv.textContent = d.text || '';
+document.getElementById('chat').scrollTop = document.getElementById('chat').scrollHeight;
+}
+} else if (d.type === 'final') {
+done = true;
+const _el = add('ai', d.reply || 'Нет ответа', d.html);
+decorateMsg(_el, {номер: d.номер_ответа});
+if (lastUserEl) decorateMsg(lastUserEl, {номер: d.номер_вопроса, родитель: d.родитель});
+clearReply();
+addStamp(d.secs, d.source_label, d.tok, d.ptok);
+if (d.tok) totalTokens += parseInt(d.tok);
+if (d.ptok) totalTokens += parseInt(d.ptok);
+updateTokenCounter();
+if (autoTtsOn()) speakText(d.reply);
+} else if (d.type === 'error') {
+done = true;
+add('ai', 'Ошибка: ' + (d.error || 'ход не удался'));
+}
+}
+}
+if (!done) throw new Error('стрим оборвался до ответа');
+} catch (e) {
+if (started) await pickupTurn(t);
+else await classicTurn(t, box, filePayload);
+}
+} catch(e) {
+add('ai', 'Ошибка: ' + e);
+} finally {
+clearInterval(tick);
+box.remove();
+chatEl.scrollTop = chatEl.scrollHeight;
+clearFile();
+}
+}
+
+// ---------- КРУГ 48: УШИ ЧЕРЕЗ БРАУЗЕР (против RDP-микрофона) ----------
+// Микрофон машины Создателя до дома не доходит — уши живут здесь:
+// getUserMedia → запись → WAV 16 кГц моно → /api/ears/record →
+// тот же закон дома (whisper + слово «Марфа» + единая сессия).
+// Авто-стоп по тишине (1,5 с после слов) и потолок 20 с — как у
+// собственных ушей дома; уровень живьём показывает, что микрофон
+// действительно слышит (главная боль RDP — тишина вместо ошибки).
+let micState = null, micOn = false;
+const MIC_CAP_SEC = 20, MIC_TALK_RMS = 0.02, MIC_SIL_MS = 1500;
+
+function micClick() {
+if (micOn) { stopMic(true); return; }
+startMic().catch(e => {
+showToast('❌ микрофон: ' + (e && e.message || e) +
+' — проверь разрешение и выбор устройства', true);
+});
+}
+
+async function startMic() {
+const devId = localStorage.getItem('marfa-mic') || '';
+const audio = {echoCancellation: true, noiseSuppression: true, autoGainControl: true};
+if (devId) audio.deviceId = {exact: devId};
+const stream = await navigator.mediaDevices.getUserMedia({audio: audio});
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+micState = {stream, ctx, chunks: [], spokeAt: 0, lastLoud: 0, t0: Date.now()};
+const st = micState;   // замыкание ловит СОСТОЯНИЕ, не глобал: к моменту
+                        // событий stopMic уже обнулил micState (урок замыканий)
+const an = ctx.createAnalyser();
+an.fftSize = 512;
+ctx.createMediaStreamSource(stream).connect(an);
+micState.analyser = an;
+micState.buf = new Float32Array(an.fftSize);
+const rec = new MediaRecorder(stream);
+micState.recorder = rec;
+rec.ondataavailable = ev => { if (ev.data && ev.data.size) st.chunks.push(ev.data); };
+rec.onstop = () => onMicData(st);
+rec.start();
+micOn = true;
+const btn = document.getElementById('mic-btn');
+btn.classList.add('rec');
+btn.textContent = '⏹';
+document.getElementById('mic-row').classList.add('show');
+micState.timer = setInterval(micTick, 100);
+listMics();
+}
+
+function micTick() {
+if (!micState) return;
+const secs = (Date.now() - micState.t0) / 1000;
+const tm = document.getElementById('mic-time');
+if (tm) tm.textContent = Math.floor(secs / 60) + ':' +
+('0' + Math.floor(secs % 60)).slice(-2);
+const an = micState.analyser;
+an.getFloatTimeDomainData(micState.buf);
+let sum = 0;
+for (let i = 0; i < micState.buf.length; i++) sum += micState.buf[i] * micState.buf[i];
+const rms = Math.sqrt(sum / micState.buf.length);
+const bar = document.getElementById('mic-bar-i');
+if (bar) bar.style.width = Math.min(100, Math.round(rms * 400)) + '%';
+if (rms > MIC_TALK_RMS) {
+if (!micState.spokeAt) micState.spokeAt = Date.now();
+micState.lastLoud = Date.now();
+}
+if (micState.spokeAt && Date.now() - micState.lastLoud > MIC_SIL_MS) return stopMic(true);
+if (secs >= MIC_CAP_SEC) return stopMic(true);
+}
+
+function stopMic(sendIt) {
+if (!micState) return;
+const st = micState;
+micState = null;
+micOn = false;
+clearInterval(st.timer);
+try { st.recorder.stop(); } catch (e) {}
+try { st.ctx.close(); } catch (e) {}
+st.stream.getTracks().forEach(t => t.stop());
+const btn = document.getElementById('mic-btn');
+btn.classList.remove('rec');
+btn.textContent = '🎤';
+document.getElementById('mic-row').classList.remove('show');
+const bar = document.getElementById('mic-bar-i');
+if (bar) bar.style.width = '0%';
+if (!sendIt) st.chunks = [];
+}
+
+async function onMicData(st) {
+if (!st || !st.chunks || !st.chunks.length) return;
+const blob = new Blob(st.chunks, {type: st.chunks[0].type || 'audio/webm'});
+if (blob.size < 2000) { showToast('🔇 тишина — нечего слушать', true); return; }
+showToast('🎧 слушаю запись, везу её ушам дома…');
+try {
+const wav = await blobToWav16k(blob);
+const r = await fetch('/api/ears/record', {
+method: 'POST', headers: {'Content-Type': 'audio/wav'}, body: wav
+});
+const d = await r.json().catch(() => ({}));
+if (r.ok) {
+showToast('🎤 услышала — теперь жди ответа здесь (имя «Марфа» обязательно)');
+} else {
+showToast('❌ ' + (d.error || 'уши не приняли запись'), true);
+}
+} catch (e) {
+showToast('❌ ' + (e.message || e), true);
+}
+}
+
+async function blobToWav16k(blob) {
+// webm/opus → PCM 16 кГц моно → WAV (44-байтовый заголовок).
+// 16 кГц моно int16 — родной формат ушей дома и whisper-слуги:
+// дом не пересобирает звук, он получает готовый (закон сырого голоса).
+const ab = await blob.arrayBuffer();
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const dec = await ctx.decodeAudioData(ab);
+try { await ctx.close(); } catch (e) {}
+const frames = Math.max(1, Math.round(dec.duration * 16000));
+const off = new OfflineAudioContext(1, frames, 16000);
+const src = off.createBufferSource();
+src.buffer = dec;
+src.connect(off.destination);
+src.start(0);
+const buf = await off.startRendering();
+const ch = buf.getChannelData(0);
+const pcm = new Int16Array(ch.length);
+for (let i = 0; i < ch.length; i++) {
+const v = Math.max(-1, Math.min(1, ch[i]));
+pcm[i] = v < 0 ? v * 0x8000 : v * 0x7FFF;
+}
+const out = new ArrayBuffer(44 + pcm.length * 2);
+const v = new DataView(out);
+const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+ws(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); ws(8, 'WAVE');
+ws(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+ws(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+new Int16Array(out, 44).set(pcm);
+return out;
+}
+
+async function listMics() {
+try {
+const sel = document.getElementById('mic-dev');
+if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+const mics = (await navigator.mediaDevices.enumerateDevices())
+.filter(d => d.kind === 'audioinput');
+if (!mics.length) return;
+sel.innerHTML = '';
+const def = document.createElement('option');
+def.value = '';
+def.textContent = 'микрофон: по умолчанию';
+sel.appendChild(def);
+mics.forEach(m => {
+const o = document.createElement('option');
+o.value = m.deviceId;
+o.textContent = (m.label || 'микрофон').slice(0, 28);
+sel.appendChild(o);
+});
+sel.value = localStorage.getItem('marfa-mic') || '';
+sel.classList.add('show');
+} catch (e) {}
+}
+function pickMic() {
+localStorage.setItem('marfa-mic', document.getElementById('mic-dev').value);
+}
+
+function exportArchive() {
+fetch('/api/dialog/' + encodeURIComponent(SID))
+.then(r => r.json())
+.then(d => {
+const data = JSON.stringify(d, null, 2);
+const blob = new Blob([data], {type: 'application/json'});
+const url = URL.createObjectURL(blob);
+const a = document.createElement('a');
+a.href = url;
+a.download = 'marfa-archive-' + SID + '.json';
+a.click();
+URL.revokeObjectURL(url);
+showToast('📜 Архив сохранён');
+})
+.catch(e => showToast('❌ Ошибка экспорта: ' + e, true));
+}
+
+document.addEventListener('keydown', function(e) {
+if (e.ctrlKey && e.key === 'e') { e.preventDefault(); exportArchive(); }
+if (e.ctrlKey && e.key === 'k') { e.preventDefault(); document.getElementById('file-input').click(); }
+if (e.ctrlKey && !e.shiftKey && (e.key === 'm' || e.key === 'M')) { e.preventDefault(); micClick(); }
+if (e.ctrlKey && e.shiftKey && (e.key === 'R' || e.key === 'r')) { e.preventDefault(); hardReload(); }
+if (e.ctrlKey && e.key === 's') {
+e.preventDefault();
+fetch('/api/context/' + encodeURIComponent(SID))
+.then(r => r.json())
+.then(d => {
+const ctx = d.context || {};
+const summary = ctx.summary || '';
+if (summary) {
+showToast('📝 Контекст: ' + summary.substring(0, 100) + (summary.length > 100 ? '...' : ''));
+} else {
+showToast('📝 Контекст пуст. Марфа ещё не сохраняла резюме.');
+}
+})
+.catch(e => showToast('❌ Ошибка чтения контекста: ' + e, true));
+}
+});
+
+function showToast(msg, err) {
+const t = document.getElementById('toast');
+t.textContent = msg;
+t.className = 'toast show' + (err ? ' err' : '');
+setTimeout(() => t.className = 'toast', 3000);
+}
+
+(function() {
+const inp = document.getElementById('inp');
+if (!inp) return;
+const autoGrow = () => {
+inp.style.height = 'auto';
+inp.style.height = Math.min(inp.scrollHeight, 200) + 'px';
+};
+inp.addEventListener('input', autoGrow);
+const origSend = window.send;
+if (origSend) {
+window.send = function() { origSend(); setTimeout(autoGrow, 10); };
+}
+autoGrow();
+})();
+</script>
+<!-- КРУГ65: живая панель самостройки и задач. Страница читается с диска
+     при каждом заходе — блок оживёт сразу; поздние определения побеждают
+     старые showSelfbuild/showTasks, если они были. -->
+<style>
+/* КРУГ62/КРУГ65: кнопки стоп/старт и режима в боковой панели */
+.sp-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+.sp-btn { padding: 6px 12px; font-size: 13px; border: 1px solid #30363d; border-radius: 6px; cursor: pointer; background: var(--card, #161b22); color: var(--text, #e6edf3); }
+.sp-btn.stop { background: #5a1d1d; border-color: #f85149; color: #ffffff; }
+.sp-btn.go { background: #1d3a5a; border-color: #58a6ff; color: #ffffff; }
+.sp-btn.mode { background: #2d2a10; border-color: #d29922; color: #ffffff; }
+.sp-btn:hover { opacity: .85; }
+.sp-note { font-size: 12px; color: #6e7681; }
+.sp-err { color: #f85149; font-size: 13px; }
+.tcard { border: 1px solid #30363d; border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
+.tstat { float: right; font-size: 12px; color: #6e7681; }
+</style>
+<script>
+// КРУГ65: панель «Задачи» и «Самостройка» — живые определения круга 65
+if (typeof showToast !== 'function') {
+  window.showToast = function(текст, плохо) {
+    try { console.log((плохо ? '⚠ ' : '') + текст); } catch (e) {}
+  };
+}
+async function showTasks() {
+try {
+const d = await fetch('/api/tasks').then(r => r.json());
+const list = d['задачи'] || [];
+let html = '';
+if (d.error) html += '<p class="sp-err">' + esc(d.error) + '</p>';
+if (!list.length) html += '<p>Открытых задач нет — дом ничего не строит прямо сейчас.</p>';
+list.forEach(z => {
+const done = (z['готово'] || []).length, total = (z['шаги'] || []).length;
+html += '<div class="tcard"><b>' + esc(z['название'] || '?') + '</b>' +
+'<span class="tstat">' + done + ' из ' + total + ' шагов готово</span></div>';
+});
+openSide('Задачи дома', html);
+} catch (e) {
+openSide('Задачи дома', '<p class="sp-err">не получилось: ' + esc(e) + '</p>');
+}
+}
+async function showSelfbuild() {
+try {
+const d = await fetch('/api/selfbuild').then(r => r.json());
+let html = '';
+if (d.error) html += '<p class="sp-err">' + esc(d.error) + '</p>';
+if (!d.жива) html += '<p>Орган самостройки не отвечает (ставили круги 55/57?).</p>';
+html += '<p>стоп-слово: <b>' + (d.стоп ? 'включено — стоит' : 'выключено — работает') + '</b>'
++ (d.стоп && d.стоп_время ? ' <span class="sp-note">с ' + esc(String(d.стоп_время).slice(0, 16)) + '</span>' : '') + '</p>';
+const k63режим = d.автоправка ? 'автоправка (наблюдает и правит себя сама)'
+: (d.щадящий_режим ? 'щадящий (наблюдает, не правит)' : 'полной силы');
+html += '<p>режим: <b>' + k63режим + '</b></p>';
+if (d.автоправка) html += '<p class="sp-note">правок сегодня: ' + (d.правок_сегодня || 0)
++ (d.последняя_правка ? '<br>последняя правка: ' + esc(d.последняя_правка) : '') + '</p>';
+if (d.отчёт) html += '<p class="sp-note">последний цикл: ' + esc(d.отчёт) + '</p>';
+html += '<div class="sp-actions"><button class="sp-btn ' + (d.стоп ? 'go' : 'stop')
++ '" onclick="sbPower(' + (d.стоп ? 'false' : 'true') + ')">'
++ (d.стоп ? '▶ Старт самостройки' : '⏹ Стоп самостройки') + '</button>'
++ '<button class="sp-btn mode" onclick="sbMode(' + (d.автоправка ? 'false' : 'true') + ')">'
++ (d.автоправка ? '👁 Щадящий режим (правки идут (закон к68): музей удвоен, рестарт отложен)' : '🔧 Включить автоправку') + '</button>'
++ '<p class="sp-note">кнопки = слова «стоп/старт самостройка» (круг 57); режим — круг 63</p></div>';
+openSide('Самостройка', html);
+} catch (e) {
+openSide('Самостройка', '<p class="sp-err">не получилось: ' + esc(e) + '</p>');
+}
+}
+async function sbPower(stop) {
+try {
+const r = await fetch(stop ? '/api/selfbuild/stop' : '/api/selfbuild/start', {method: 'POST'});
+if (r.status === 404) {
+showToast('Кнопка приехала, панель ещё старая: перезапусти дом — круг 65 умеет сам: python marfa_repair_19.py', true);
+return;
+}
+const d = await r.json();
+if (d.ответ) showToast(d.ответ);
+else if (d.error) showToast(d.error, true);
+showSelfbuild();
+} catch (e) {
+showToast('не получилось: ' + e, true);
+}
+}
+async function sbMode(авто) {
+try {
+const r = await fetch('/api/selfbuild/mode', {method: 'POST',
+headers: {'Content-Type': 'application/json'},
+body: JSON.stringify({'автоправка': авто})});
+if (r.status === 404) {
+showToast('Кнопка режима приехала, панель ещё старая: перезапусти дом — круг 65 умеет сам: python marfa_repair_19.py', true);
+return;
+}
+const d = await r.json();
+if (d.ответ) showToast(d.ответ);
+else if (d.error) showToast(d.error, true);
+showSelfbuild();
+} catch (e) {
+showToast('не получилось: ' + e, true);
+}
+}
+</script>
+<!-- КРУГ65: конец живой панели -->
+<!-- КРУГ66 «ЖЁСТКИЙ СБРОС КЭША»: кнопка 🔄 бьёт в /api/cache_reset
+     (память ответов, мастерская, кэши) и только потом перезагружает
+     страницу мимо кэша. Поздние определения побеждают: функция
+     объявлена заново здесь — кнопка жива, даже если старый скрипт
+     страницы умер выше по синтаксису. Кнопки нет — вставляется рядом
+     с «день». Разговор не трогаем: история — не кэш. -->
+<script>
+(function(){
+  function k66Reset(){
+    var done = function(){
+      window.location.href = window.location.pathname + '?_=' + Date.now();
+    };
+    fetch('/api/cache_reset', {method:'POST', cache:'no-store'})
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .catch(function(){ return null; })
+      .then(done, done);
+  }
+  window.hardReload = k66Reset;   // позднее определение побеждает
+  var btn = document.getElementById('reload-btn');
+  if (!btn) {
+    var theme = document.getElementById('theme');
+    if (theme && theme.parentNode) {
+      btn = document.createElement('button');
+      btn.id = 'reload-btn';
+      btn.title = 'Жёсткий сброс кэша: память ответов + перезагрузка без кэша';
+      btn.textContent = '🔄';
+      theme.parentNode.insertBefore(btn, theme);
+    }
+  }
+  if (btn) {
+    btn.addEventListener('click', function(e){
+      e.preventDefault(); k66Reset();
+    });
+  }
+})();
+</script>
+<script>
+/* ==== КРУГ 67 «ВОЗДУХ» — кнопка НОВЫЙ РАЗГОВОР (поздние определения побеждают) ==== */
+(function () {
+  function k67_add_btn() {
+    if (document.getElementById('k67_new_dialog')) { return; }
+    var ref = null;
+    var bs = document.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      var t = bs[i].textContent || '';
+      if (t.indexOf('\u{1F504}') >= 0 || t.indexOf('день') >= 0) { ref = bs[i]; break; }
+    }
+    var b = document.createElement('button');
+    b.id = 'k67_new_dialog';
+    b.textContent = '\u{1F195}';
+    b.title = 'Новый разговор: старый уедет в музей';
+    b.style.cursor = 'pointer';
+    b.onclick = function () {
+      try { fetch('/api/new_dialog', { method: 'POST' }); } catch (e) { }
+      setTimeout(function () { window.location.reload(true); }, 700);
+      return false;
+    };
+    if (ref && ref.parentNode) { ref.parentNode.insertBefore(b, ref.nextSibling); }
+    else { document.body.appendChild(b); }
+  }
+  if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', k67_add_btn); }
+  k67_add_btn();
+  setTimeout(k67_add_btn, 1500);
+  setTimeout(k67_add_btn, 4000);
+})();
+</script>
+<script id="k68_console">
+/* ==== КРУГ 68: ЛЕНТА, ВЕСЫ, ПОЛИГОН, АРХИВ, СТОП-СЛОВА, СКОРАЯ ==== */
+(function () {
+try {
+  if (window.__k68) return; window.__k68 = true;
+  function sid() { try { return (typeof SID !== 'undefined' && SID) ? SID : 'default'; } catch (e) { return 'default'; } }
+  var box = document.createElement('div');
+  box.style.cssText = 'position:fixed;right:6px;bottom:84px;z-index:99999;display:flex;flex-direction:column;gap:4px;align-items:flex-end;font:12px/1.4 Arial,sans-serif;';
+  var пан = document.createElement('div');
+  пан.id = 'k68_зона';
+  пан.style.cssText = 'position:fixed;right:6px;bottom:300px;display:none;background:#fffdf7;border:1px solid #9a8c6a;border-radius:8px;padding:8px;max-width:380px;max-height:280px;overflow:auto;white-space:pre-wrap;box-shadow:0 2px 10px rgba(0,0,0,.3);margin-bottom:4px;';
+  function кноп(текст, дело) {
+    var b = document.createElement('button');
+    b.textContent = текст;
+    b.style.cssText = 'background:#fffdf7;border:1px solid #9a8c6a;border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px;color:#3a2f1b;';
+    b.onclick = дело;
+    box.appendChild(b);
+  }
+  var пан_текст = document.createElement('div');
+  function показать(текст) { пан_текст.textContent = текст; пан.style.display = 'block'; }
+  function гет(урл, метод) {
+    return fetch(урл, метод ? {method: метод} : undefined)
+      .then(function (r) { return r.text(); })
+      .catch(function (e) { return 'ошибка сети: ' + e; });
+  }
+  function жс(т) { try { return JSON.parse(т); } catch (e) { return null; } }
+  var таймер = null;
+  function лента() {
+    гет('/api/k68/activity').then(function (t) {
+      var j = жс(t), s = 'ЧТО ДЕЛАЕТ МАРФА (' + ((j && j['время']) || '') + '):\n';
+      if (j && j['лента']) { j['лента'].forEach(function (л) { s += л + '\n'; }); }
+      else { s += t.slice(0, 400); }
+      показать(s);
+    });
+  }
+  кноп('Что делает Марфа', function () {
+    лента();
+    if (таймер) clearInterval(таймер);
+    таймер = setInterval(лента, 30000);
+  });
+  кноп('Весы промпта', function () {
+    гет('/api/k68/weight?session=' + encodeURIComponent(sid())).then(function (t) {
+      показать('ВЕСЫ ПРОМПТА:\n' + t.slice(0, 400));
+    });
+  });
+  кноп('Проверка дома', function () {
+    гет('/api/k68/polygon').then(function (t) {
+      var j = жс(t), s = 'ПОЛИГОН:\n';
+      if (j && j['пункт']) {
+        j['пункт'].forEach(function (п) {
+          s += (п['ок'] ? 'OK   ' : 'НЕТ  ') + п['имя'] + (п['деталь'] ? ' — ' + п['деталь'] : '') + '\n';
+        });
+      } else { s += t.slice(0, 500); }
+      показать(s);
+    });
+  });
+  кноп('Сохранить разговор', function () {
+    fetch('/api/k68/save_dialog?session=' + encodeURIComponent(sid()), {method: 'POST'})
+      .then(function (r) { return r.text(); })
+      .then(function (t) { показать('АРХИВ:\n' + t.slice(0, 300)); });
+  });
+  кноп('Стоп-слова: вкл/выкл', function () {
+    fetch('/api/k68/stopwords_toggle', {method: 'POST'})
+      .then(function (r) { return r.text(); })
+      .then(function (t) { показать('СТОП-СЛОВА:\n' + t.slice(0, 300)); });
+  });
+  var старый = window.fetch;
+  if (старый && !старый.__k68) {
+    var об = function (урл, опц) {
+      return старый.apply(this, arguments).then(function (resp) {
+        try {
+          if (опц && опц.method && String(опц.method).toUpperCase() === 'POST'
+              && String(урл).indexOf('/api/chat') !== -1) {
+            resp.clone().text().then(function (t) {
+              var низ = (t || '').toLowerCase();
+              if (низ.indexOf('context size') !== -1) {
+                var кт = 0;
+                try { кт = Number(sessionStorage.getItem('k68skoraya') || 0); } catch (e) {}
+                if (Date.now() - кт > 60000) {
+                  try { sessionStorage.setItem('k68skoraya', String(Date.now())); } catch (e) {}
+                  показать('СКОРОВАЯ: мозг подавился контекстом — начинаю новый разговор и повторяю вопрос...');
+                  старый('/api/new_dialog', {method: 'POST'}).then(function () {
+                    setTimeout(function () { старый(урл, опц); }, 2000);
+                  }).catch(function () {});
+                }
+              }
+            }).catch(function () {});
+          }
+        } catch (e) {}
+        return resp;
+      });
+    };
+    об.__k68 = true;
+    window.fetch = об;
+  }
+  document.body.appendChild(пан);
+  document.body.appendChild(box);
+  /* круг 70: пульт смирен — свёрнут в кнопку «ПУЛЬТ», шторка с крестиком */
+  var пан_крестик = document.createElement('button');
+  пан_крестик.textContent = '✕';
+  пан_крестик.title = 'закрыть шторку';
+  пан_крестик.style.cssText = 'position:absolute;top:2px;right:4px;border:0;background:transparent;color:#8a7a52;font:bold 13px/1 Arial;cursor:pointer;padding:2px 4px;';
+  пан_крестик.onclick = function () { пан.style.display = 'none'; };
+  пан.appendChild(пан_крестик);
+  пан.appendChild(пан_текст);
+  box.style.display = 'none';
+  var голова = document.createElement('button');
+  голова.textContent = 'ПУЛЬТ';
+  голова.title = 'консоль дома: открыть или свернуть';
+  голова.style.cssText = 'position:fixed;right:6px;bottom:84px;z-index:99999;background:#fffdf7;border:1px solid #9a8c6a;border-radius:6px;padding:3px 10px;cursor:pointer;font:bold 11px Arial,sans-serif;color:#3a2f1b;opacity:.55;';
+  голова.onmouseenter = function () { голова.style.opacity = '1'; };
+  голова.onmouseleave = function () { голова.style.opacity = '.55'; };
+  голова.onclick = function () {
+    if (box.style.display === 'none') { box.style.display = 'flex'; голова.textContent = 'ПУЛЬТ ✕'; }
+    else { box.style.display = 'none'; пан.style.display = 'none'; голова.textContent = 'ПУЛЬТ'; }
+    якорьПульта();
+  };
+  document.body.appendChild(голова);
+  var якорьПульта = function () {
+    try {
+      var строка = document.getElementById('input-area');
+      var h = 0;
+      if (строка && строка.offsetHeight) { h = строка.offsetHeight; }
+      else {
+        var поле = document.querySelector('textarea, input[type=text]');
+        if (поле) { var верх = поле.getBoundingClientRect().top; if (верх > 100) { h = window.innerHeight - верх; } }
+      }
+      if (!h || h < 74) { h = 74; }
+      box.style.bottom = (h + 8) + 'px';
+      голова.style.bottom = (h + 8) + 'px';
+      пан.style.bottom = (h + 14 + box.offsetHeight) + 'px';
+    } catch (e) {}
+  };
+  якорьПульта();
+  setInterval(якорьПульта, 1000);
+} catch (e) { try { console.log('круг68: ' + e); } catch (_) {} }
+})();
+</script>
+</body>
+</html>

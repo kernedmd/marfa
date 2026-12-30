@@ -1,0 +1,13 @@
+{
+ "target": "C:\\Marfa\\core\\path_resolver.py",
+ "file_name": "path_resolver.py",
+ "requirement": "Создать модуль core/path_resolver.py с функцией resolve(name, mode=\"read\") -> str. Логика: 1) Если в name есть \"/\" — заменить \\ на / и вернуть как есть. 2) Если mode=\"write\" — проверить верхнюю папку пути: разрешены только customtools/, data/, journal/. Если core/, safety/, tests/ или корень — PermissionError. 3) Если name без \"/\" (голое имя) — обойти os.walk(BASE_DIR, topdown=True), пропуская папки .git, __pycache__, venv, .venv, models, node_modules. Собрать все файлы, чьё имя совпадает с name (регистронезависимо). 4) Найден 1 файл — вернуть относительный путь через /. 5) Найдено >1 — ValueError с перечислением кандидатов. 6) Найдено 0 — FileNotFoundError с именем. Только stdlib (os). BASE_DIR вычисляется от __file__ как parent.parent (т.е. C:\\Marfa). Добавить if __name__=='__main__': с несколькими тестовыми вызовами",
+ "new_file": true,
+ "applied": false,
+ "added": 34,
+ "removed": 0,
+ "mode": "full",
+ "src_lines": 0,
+ "sha256": "e654128ab34d4f880018cdb8bd07a626e00a96ae5188d82f4cfabbe2dd34612e",
+ "ts": "2026-12-19T22:12:27"
+}

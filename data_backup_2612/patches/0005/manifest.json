@@ -1,0 +1,35 @@
+{
+ "круг": 59,
+ "время": "2026-12-24 00:42:16",
+ "патч": "0005",
+ "файлы": [
+  {
+   "путь": "core/selfbuild.py",
+   "sha256_было": "738aa2f67e8a6e7d"
+  },
+  {
+   "путь": "core/tasks.py",
+   "sha256_было": "f97b83160c7aa098"
+  },
+  {
+   "путь": "core/schedule.py",
+   "sha256_было": "bc4f74adb9e52648"
+  },
+  {
+   "путь": "core/repeat_guard.py",
+   "sha256_было": "fa1cf8acd01cdd0e"
+  },
+  {
+   "путь": "web/app.py",
+   "sha256_было": "a1ad2a435ab9d56c"
+  },
+  {
+   "путь": "core/agent.py",
+   "sha256_было": "e10e6c306ecbc1a4"
+  }
+ ],
+ "создано": [
+  "tests/test_k59_work.py"
+ ],
+ "откат": "python marfa_repair_13.py --rollback"
+}

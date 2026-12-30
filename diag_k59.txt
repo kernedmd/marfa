@@ -1,0 +1,1990 @@
+### ФАЙЛ core/repair.py, всего строк: 2100
+========================================================================
+repair.py :: def create_module  (строки 1068-1163 из 2100)
+ 1068:               "error": str(e)})
+ 1069:         _lesson("кодер-ошибка", str(e))
+ 1070:         return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
+ 1071: 
+ 1072: 
+ 1073: def create_module(path_str: str, tz: str) -> str:
+ 1074:     """УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА», свобода 1: НОВЫЙ модуль — сама.
+ 1075: 
+ 1076:     До CODER_NEW_MODULE_LINES строк (core/voice.py, core/emotions.py),
+ 1077:     при ЧЁТКОМ ТЗ Архитектора/Создателя. Конвейер тот же, что у починки:
+ 1078:     кодер пишет → страж → патч в песочницу → «примени патч N» с бронёй
+ 1079:     (py_compile, старт-проверка web\\app.py, тесты, автоОткат). После
+ 1080:     создания — py_compile (буквально, файлом в песочнице); копия
+ 1081:     создания живёт в песочнице патча — это бэкап нового модуля: откат
+ 1082:     убирает файл, дом как до рождения (С5 — симметрия автоОтката)."""
+ 1083:     tz = (tz or "").strip().strip(",;:.! ")
+ 1084:     path_str = (path_str or "").strip()
+ 1085:     if not path_str or not tz:
+ 1086:         return ("создать какой модуль? Формат: «создай модуль <файл>: "
+ 1087:                 "<ТЗ>», например: «создай модуль core/emotions.py: орган "
+ 1088:                 "чувств по фактам дома, feelings() — строка состояния»")
+ 1089:     if len(tz) < config.CODER_TZ_MIN_CHARS:
+ 1090:         return ("ТЗ нечёткое (%d симв. — минимум %d): скажи, что модуль "
+ 1091:                 "делает — кто зовёт, вход, выход. Заглушка — не ТЗ"
+ 1092:                 % (len(tz), config.CODER_TZ_MIN_CHARS))
+ 1093:     try:
+ 1094:         p = guard.resolve_path(path_str)
+ 1095:         guard.enforce(guard.check_path(p), {"tool": "module_create"})
+ 1096:     except PermissionError as e:
+ 1097:         return ("СТРАЖ не пустил: %s\nПуть нового модуля — с подпапкой "
+ 1098:                 "дома: «создай модуль core/<имя>.py: <ТЗ>»" % e)
+ 1099:     if p.suffix.lower() != ".py":
+ 1100:         return ("новый модуль — .py-файл, а %s — нет. Формат: «создай "
+ 1101:                 "модуль core/<имя>.py: <ТЗ>»" % p.name)
+ 1102:     # К11: ядро дома (страж, калитка, руки, сам конвейер, тесты) —
+ 1103:     # не место для новых модулей кодера; config.py — только значения,
+ 1104:     # а новый модуль в core/ — обычная свобода (указ 08.12)
+ 1105:     imm = _immutable_refusal(p)
+ 1106:     if imm is not None:
+ 1107:         _log({"path": str(p), "tz": "(скрыто)", "ok": False,
+ 1108:               "note": "immutable-цель"})
+ 1109:         return imm
+ 1110:     if p.is_file():
+ 1111:         return ("файл %s уже есть — это правка, не создание: скажи "
+ 1112:                 "«почини %s: <что сделать>», конвейер тот же с бронёй"
+ 1113:                 % (p.name, _typed_path(p) or p.name))
+ 1114:     req_clean = tz
+ 1115:     try:
+ 1116:         if not guard.check_secrets(tz).allowed():
+ 1117:             req_clean = "(ТЗ содержит секрет — в лог не пишем)"
+ 1118:     except Exception:
+ 1119:         pass
+ 1120:     lines = ["КОДЕР — ТЗ на новый модуль: %s" % tz,
+ 1121:              "файл: %s (новый, до %d строк)"
+ 1122:              % (p.as_posix(), config.CODER_NEW_MODULE_LINES)]
+ 1123:     try:
+ 1124:         # эфир: VRAM-танец — то же долгое действие дома, что у починки
+ 1125:         progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, "
+ 1126:                        "это десятки секунд…")
+ 1127:         ok, note = ensure_server()
+ 1128:         if not ok:
+ 1129:             _log({"path": str(p), "tz": req_clean, "ok": False,
+ 1130:                   "note": note})
+ 1131:             return "КОДЕР не поднялся: %s" % note
+ 1132:         lines.append(note)
+ 1133:         progress.stage("кодер печатает новый модуль по ТЗ (до %d строк)…"
+ 1134:                       % config.CODER_NEW_MODULE_LINES)
+ 1135:         prompt = (CODER_NEW_PROMPT + "\n\nЦЕЛЬ (НОВЫЙ ФАЙЛ): " + p.as_posix() +
+ 1136:                   "\n\nТЗ:\n" + tz + "\n")
+ 1137:         answer = _ask_coder(prompt)
+ 1138:         code = _extract_code(answer)
+ 1139:         _check_patch(p, code)
+ 1140:         n_lines = len(code.splitlines())
+ 1141:         if n_lines > config.CODER_NEW_MODULE_LINES:
+ 1142:             raise ValueError(
+ 1143:                 "модуль вышел на %d строк — потолок новых модулей %d "
+ 1144:                 "(указ Создателя). Скажи ТЗ ýже: один модуль — одна "
+ 1145:                 "задача; орган больше потолка — работа Архитектора"
+ 1146:                 % (n_lines, config.CODER_NEW_MODULE_LINES))
+ 1147:         d = _next_patch_dir()
+ 1148:         d.mkdir(parents=True, exist_ok=True)
+ 1149:         (d / p.name).write_bytes(code.encode("utf-8"))
+ 1150:         # «после создания — py_compile»: буквально, файлом на диске
+ 1151:         ok_c, msg_c = _py_compile(d / p.name)
+ 1152:         if not ok_c:
+ 1153:             raise ValueError("новый модуль не прошёл py_compile: %s"
+ 1154:                              % msg_c)
+ 1155:         diff_text = _build_diff("", code, p.name)
+ 1156:         _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+ 1157:         add_n, rem_n = _diff_stats(diff_text)
+ 1158:         meta = {"target": str(p), "file_name": p.name,
+ 1159:                 "requirement": tz, "new_file": True, "new_module": True,
+ 1160:                 "applied": False, "added": add_n, "removed": rem_n,
+ 1161:                 "mode": "new", "src_lines": 0,
+ 1162:                 "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+ 1163:                 "ts": dt.datetime.now().isoformat(timespec="seconds")}
+========================================================================
+repair.py :: as_posix / путь в промпте  (поиск: as_posix, str\(\s*\w+\s*\), путь)
+  101: )
+  102: 
+  103: # УКАЗ СОЗДАТЕЛЯ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: новый модуль (до 150 строк)
+  104: # Марфа пишет сама — при ЧЁТКОМ ТЗ Архитектора. Кодер пишет С НУЛЯ,
+  105: # страж смотрит на результат тем же законом, что и на правки.
+  106: CODER_NEW_PROMPT = (
+  107:     "Ты — кодер дома Марфа. Тебе дают путь НОВОГО модуля и ТЗ. Создай "
+  108:     "модуль ЦЕЛИКОМ в одном блоке ```python ... ```, без пояснений.\n"
+  109:     "Правила: до 150 строк; докстринг файла — по-русски: что модуль "
+  110:     "делает, кто и когда его зовёт; стиль дома — комментарии "
+  111:     "по-русски; импорты — только стандартная библиотека и то, что уже "
+  112:     "живёт в доме; делай ровно то, что требует ТЗ — не больше и не "
+  113:     "меньше; модуль обязан быть рабочим Python без обрезок."
+  208:     """Поднять сервер кодера в отдельной консоли — как старт дома.
+  209:     Кодер — текстовая модель: без --mmproj, в отличие от глаз и рук.
+  210:     В13 аудита-6: БЕЗ shell=True — имя модели было интерполяцией %s в
+  211:     строку shell: файл models/coder7b";команда;".gguf исполнял бы
+  212:     произвольную команду при следующем подъёме. Список аргументов."""
+  213:     exe = config.HOME_DIR / "llama.cpp" / "llama-server.exe"
+  214:     cmd = [str(exe), "-m", str(model),
+  215:            "-ngl", str(CODER_NGL), "-c", str(config.CODER_CTX_TOKENS),
+  216:            "-t", str(CODER_THREADS), "--temp", str(CODER_TEMPERATURE),
+  217:            "--host", "127.0.0.1", "--port", str(config.PORT_CODER)]
+  218:     subprocess.Popen(cmd, cwd=str(config.HOME_DIR),
+  219:                      creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+  220: 
+  221: 
+  222: def ensure_server(wait_secs: Optional[float] = None) -> tuple:
+  436:     parts = []
+  437:     for k, a, b in picked:
+  438:         lo = max(1, a - 5)          # немного воздуха вокруг блока
+  439:         hi = min(len(lines), b + 5)
+  440:         parts.append("=== блок %d (строки %d-%d) ===\n%s"
+  441:                      % (k, lo, hi, "\n".join(lines[lo - 1:hi])))
+  442:     return "\n\n".join(parts), "блоки %s" % ", ".join(str(k) for k, _a, _b in picked)
+  443: 
+  444: 
+  445: _BLOCK_RE = re.compile(r"^###\s*(\d+)\s*(заменить|конец|начало)\s*$", re.M)
+  446: 
+  447: 
+  448: def _parse_blocks(answer: str) -> list:
+  505: 
+  506: def _py_compile(path: Path) -> "tuple[bool, str]":
+  507:     """Указ Создателя 08.12: python -m py_compile ПОСЛЕ любой правки —
+  508:     буквально. Компилирует ФАЙЛ НА ДИСКЕ (ловит и кодировку, что мимо
+  509:     ast.parse в памяти). (ok, честный отчёт)."""
+  510:     proc = subprocess.run(
+  511:         [sys.executable, "-m", "py_compile", str(path)],
+  512:         capture_output=True, text=True, timeout=60)
+  513:     if proc.returncode == 0:
+  514:         return True, "OK"
+  515:     tail = (proc.stderr or "").strip().splitlines()
+  516:     return False, tail[-1] if tail else "код %d" % proc.returncode
+  517: 
+  662:                       old_src: "Optional[str]" = None) -> None:
+  663:     """Закон свободы 3: цель — core/config.py ⟹ набор имён верхнего
+  664:     уровня НЕ меняется (значения — можно). Поднимает ValueError с
+  665:     человеческим перечнем новых/ушедших имён. Не-config — мимо."""
+  666:     try:
+  667:         rel = (target.resolve()
+  668:                .relative_to(Path(config.HOME_DIR).resolve())).as_posix()
+  669:     except (ValueError, OSError):
+  670:         return
+  671:     if rel.lower() != "core/config.py":
+  672:         return
+  673:     if old_src is None:
+  674:         old_src = _read_capped(target) if target.is_file() else ""
+  704:     ".jpg": "картинка", ".jpeg": "картинка", ".png": "картинка",
+  705:     ".pdf": "документ",
+  706: }
+  707: 
+  708: 
+  709: def not_code_reply(path: Path) -> "str | None":
+  710:     """Честный отказ, если цель патча — не код. None — путь открыт."""
+  711:     kind = NOT_CODE_EXT.get(path.suffix.lower())
+  712:     if not kind:
+  713:         return None
+  714:     size = ""
+  715:     try:
+  716:         size = " (%d МБ)" % (path.stat().st_size // 1048576)
+  749:     tmp.write_text(json.dumps(meta, ensure_ascii=False, indent=1),
+  750:                    encoding="utf-8")
+  751:     os.replace(tmp, d / "meta.json")
+  752: 
+  753: 
+  754: def _patch_file(d: Path, meta: dict) -> Optional[Path]:
+  755:     """К2 аудита-6: file_name из meta — это путь, подложенный мозгом.
+  756:     "../../core/agent.py" или абсолютный ехали мимо песочницы без проверки.
+  757:     Имя обязано быть ГОЛЫМ именем файла и жить внутри каталога патча."""
+  758:     fname = str(meta.get("file_name") or "")
+  759:     if (not fname or fname in (".", "..")
+  760:             or Path(fname).name != fname
+  761:             or "/" in fname or "\\" in fname or ":" in fname):
+  870:     p = guard.resolve_path(path_str)
+  871:     guard.enforce(guard.check_path(p), {"tool": "code_patch"})
+  872:     # К11: ядро дома не патчим даже легальным конвейером (defence in depth
+  873:     # к immutable-замку стража: страж ремонт пускает, repair — нет)
+  874:     imm = _immutable_refusal(p)
+  875:     if imm is not None:
+  876:         _log({"path": str(p), "requirement": "(скрыто)", "ok": False,
+  877:               "note": "immutable-цель"})
+  878:         return imm
+  879:     # К7/К11: тесты кодер не патчит (оракул исполнения) — уже в списке
+  880:     # Ф167: спящие слуги (модели) — человеческий диагноз ПЕРВЫМ (важнее
+  881:     # сит-чека: «разбуди горло» полезнее «не .py»)
+  882:     not_code = not_code_reply(p)
+  883:     if not_code is not None:
+  884:         _lesson("кодер-взялся-за-модель",
+  885:                 "мозг вёл кодера в %s (%s)" % (p.name, p.suffix or "без суффикса"))
+  886:         _log({"path": str(p), "requirement": requirement, "ok": False,
+  887:               "note": "не-код: %s" % (p.suffix or "без суффикса")})
+  888:         return not_code
+  889:     # В6/Ф167: остальные не-.py (.json/.bat/.md...) — ранний отказ ДО
+  890:     # чтения, танца VRAM и генерации (раньше они проходили к кодеру ради
+  891:     # отказа «чиню только .py» в самом конце конвейера)
+  892:     if p.suffix.lower() != ".py" and p.is_file():
+  893:         _log({"path": str(p), "requirement": requirement, "ok": False,
+  894:               "note": "не .py"})
+  895:         return ("%s — не .py-файл: кодер лечит только код (любого размера: "
+  896:                 "малые — целиком, большие — блоками). Если это конфиг/"
+  897:                 "документ — правит Создатель в блокноте, если модель — "
+  898:                 "«разбуди <слугу>»" % p.name)
+  899:     try:
+  910:     except PermissionError as e:
+  911:         return "СТРАЖ не пустил к файлу: %s" % e
+  912:     except ValueError as e:
+  913:         # Ф167: 2 МБ-лимит чтения раньше улетал в панель загадкой
+  914:         # «инструмент споткнулся» — теперь диагноз человеческим языком
+  915:         _lesson("кодер-файл-не-по-зубам", "%s: %s" % (p.name, e))
+  916:         _log({"path": str(p), "requirement": requirement, "ok": False,
+  917:               "note": "не читается: %s" % e})
+  918:         return ("файл %s не читается: %s. Если это модель или слуга — "
+  919:                 "лечение не патч: «разбуди горло» поднимает слугу, а "
+  920:                 "модели не чинят — их ставят"
+  921:                 % (p.name, e))
+  922:     # эфир: VRAM-танец — САМОЕ долгое действие дома (десятки секунд,
+  923:     # дважды: глаза приседают, кодер поднимается) — чат обязан это видеть
+  924:     progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, это десятки секунд…")
+  925:     ok, note = ensure_server()
+  926:     if not ok:
+  927:         _log({"path": str(p), "requirement": requirement, "ok": False,
+  928:               "note": note})
+  929:         return "КОДЕР не поднялся: %s" % note
+  930:     # К4 аудита-6: подпись содержимого — между «патч готов» и «примени»
+  931:     # мозг свободно перезаписывает файл в data/: sha256 едет в мете и
+  932:     # журнале, применении сверяется. К7/С7: требование с секретом в лог
+  933:     # и уроки не уезжает дословно (уезжает пометка).
+  943:         n_lines = len(src.splitlines()) if src else 0
+  944:         # УКАЗ 08.12: файл ЛЮБОГО размера. Малый (и влезающий в контекст) —
+  945:         # ЦЕЛИКОМ (полная перезапись до 500 строк, по уверенности кодера);
+  946:         # большой или не влезающий — режим БЛОКОВ: точечная замена или
+  947:         # добавление блока, файл целиком в контекст не едет.
+  948:         mode = "full"
+  949:         prompt = CODER_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) + \
+  950:             "\n\nТРЕБОВАНИЕ: " + requirement + "\n\n"
+  951:         if src:
+  952:             prompt += "ФАЙЛ (целиком):\n```python\n" + src + "```\n"
+  953:         else:
+  954:             prompt += "ФАЙЛ НОВЫЙ — создай его с нуля по требованию.\n"
+  955:         if src and n_lines > config.CODER_FULL_FILE_LINES:
+  971:             # шаг 1: контур → кодер выбирает блоки; шаг 2: фрагменты →
+  972:             # патч блоками; применение ПОШАГОВОЕ — синтаксис после
+  973:             # КАЖДОГО блока; брак — один ретрай «исправить самой».
+  974:             progress.stage("файл большой (%d строк) — кодер смотрит контур "
+  975:                            "и выбирает блоки…" % n_lines)
+  976:             frags, pick = _pick_fragments(src, requirement)
+  977:             bprompt = (CODER_BLOCK_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) +
+  978:                        "\n\nТРЕБОВАНИЕ: " + requirement +
+  979:                        "\n\nФРАГМЕНТЫ ФАЙЛА (%s):\n```python\n" % pick +
+  980:                        frags + "```\n")
+  981:             need = config.token_estimate(bprompt) + config.CODER_MAX_TOKENS
+  982:             if need > config.CODER_CTX_TOKENS:
+  983:                 raise ValueError("фрагменты не влезают в контекст кодера "
+  992:                 code, applied_n = _apply_blocks(src, blocks, p.name)
+  993:             except ValueError as e:
+  994:                 # закон «исправить самой»: один ретрай с ошибкой в промпте
+  995:                 progress.stage("блок забракован — кодер чинит сам себя "
+  996:                                "(один ретрай)…")
+  997:                 retry = (bprompt + "\n\nПРЕДЫДУЩАЯ ПОПЫТКА БРАКОВАНА: " +
+  998:                          str(e) + "\nВерни исправленные блоки заново, "
+  999:                          "строго по формату.")
+ 1000:                 answer = _ask_coder(retry)
+ 1001:                 blocks = _parse_blocks(answer)
+ 1002:                 code, applied_n = _apply_blocks(src, blocks, p.name)
+ 1003:             blocks_note = "режим БЛОКОВ: %s, применено блоков: %d" % (
+ 1004:                 pick, applied_n)
+ 1029:         # Ф154 «ДИФФ ПАТЧА»: дифф рождается ВМЕСТЕ с патчем — «что
+ 1030:         # меняет патч N» отвечает фактами диффа и AST, а не пересказом
+ 1031:         # требования (гейт §5: истину говорит код, не LLM)
+ 1032:         diff_text = _build_diff(src, code, p.name)
+ 1033:         _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+ 1034:         add_n, rem_n = _diff_stats(diff_text)
+ 1035:         meta = {"target": str(p), "file_name": p.name,
+ 1036:                 "requirement": requirement, "new_file": not bool(src),
+ 1037:                 "applied": False, "added": add_n, "removed": rem_n,
+ 1038:                 "mode": mode,
+ 1039:                 "src_lines": n_lines,
+ 1040:                 "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+ 1041:                 "ts": dt.datetime.now().isoformat(timespec="seconds")}
+ 1042:         if blocks_note:
+ 1043:             meta["blocks"] = blocks_note
+ 1044:         _write_meta(d, meta)
+ 1045:         _log({"path": str(p), "requirement": req_clean, "ok": True,
+ 1046:               "patch": str(d), "mode": mode, "sha256": meta["sha256"]})
+ 1047:         _lesson("кодер-патч", "%s (%s): %s"
+ 1048:                 % (p.name, mode, req_clean[:200]))
+ 1049:         own = ("; мне можно самой — «внедри патч %s»: бэкап, дым-тест, "
+ 1050:                "автоОткат при красном (Ф75)" % d.name
+ 1051:                if self_write_resolution() is not None else "")
+ 1052:         extra = ([blocks_note] if blocks_note else []) + [
+ 1056:             "патч №%s ГОТОВ: %s" % (d.name, d / p.name),
+ 1057:             "посмотреть можно в блокноте; применить — скажи «примени "
+ 1058:             "патч %s» (старый файл уйдёт в бэкап; откат — «откати "
+ 1059:             "патч %s»)%s" % (d.name, d.name, own),
+ 1060:             release()])
+ 1061:     except ValueError as e:
+ 1062:         _log({"path": str(p), "requirement": req_clean, "ok": False,
+ 1063:               "error": str(e)})
+ 1064:         _lesson("кодер-брак", str(e))
+ 1065:         return "\n".join(lines + [str(e), release()])
+ 1066:     except Exception as e:
+ 1067:         _log({"path": str(p), "requirement": req_clean, "ok": False,
+ 1068:               "error": str(e)})
+ 1069:         _lesson("кодер-ошибка", str(e))
+ 1070:         return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
+ 1071: 
+ 1072: 
+ 1073: def create_module(path_str: str, tz: str) -> str:
+ 1074:     """УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА», свобода 1: НОВЫЙ модуль — сама.
+ 1075: 
+ 1091:                 "делает — кто зовёт, вход, выход. Заглушка — не ТЗ"
+ 1092:                 % (len(tz), config.CODER_TZ_MIN_CHARS))
+ 1093:     try:
+ 1094:         p = guard.resolve_path(path_str)
+ 1095:         guard.enforce(guard.check_path(p), {"tool": "module_create"})
+ 1096:     except PermissionError as e:
+ 1097:         return ("СТРАЖ не пустил: %s\nПуть нового модуля — с подпапкой "
+ 1098:                 "дома: «создай модуль core/<имя>.py: <ТЗ>»" % e)
+ 1099:     if p.suffix.lower() != ".py":
+ 1100:         return ("новый модуль — .py-файл, а %s — нет. Формат: «создай "
+ 1101:                 "модуль core/<имя>.py: <ТЗ>»" % p.name)
+ 1102:     # К11: ядро дома (страж, калитка, руки, сам конвейер, тесты) —
+ 1103:     # не место для новых модулей кодера; config.py — только значения,
+ 1104:     # а новый модуль в core/ — обычная свобода (указ 08.12)
+ 1105:     imm = _immutable_refusal(p)
+ 1106:     if imm is not None:
+ 1107:         _log({"path": str(p), "tz": "(скрыто)", "ok": False,
+ 1108:               "note": "immutable-цель"})
+ 1109:         return imm
+ 1110:     if p.is_file():
+ 1111:         return ("файл %s уже есть — это правка, не создание: скажи "
+ 1112:                 "«почини %s: <что сделать>», конвейер тот же с бронёй"
+ 1113:                 % (p.name, _typed_path(p) or p.name))
+ 1116:         if not guard.check_secrets(tz).allowed():
+ 1117:             req_clean = "(ТЗ содержит секрет — в лог не пишем)"
+ 1118:     except Exception:
+ 1119:         pass
+ 1120:     lines = ["КОДЕР — ТЗ на новый модуль: %s" % tz,
+ 1121:              "файл: %s (новый, до %d строк)"
+ 1122:              % (p.as_posix(), config.CODER_NEW_MODULE_LINES)]
+ 1123:     try:
+ 1124:         # эфир: VRAM-танец — то же долгое действие дома, что у починки
+ 1125:         progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, "
+ 1126:                        "это десятки секунд…")
+ 1127:         ok, note = ensure_server()
+ 1128:         if not ok:
+ 1129:             _log({"path": str(p), "tz": req_clean, "ok": False,
+ 1130:                   "note": note})
+ 1131:             return "КОДЕР не поднялся: %s" % note
+ 1132:         lines.append(note)
+ 1133:         progress.stage("кодер печатает новый модуль по ТЗ (до %d строк)…"
+ 1134:                       % config.CODER_NEW_MODULE_LINES)
+ 1135:         prompt = (CODER_NEW_PROMPT + "\n\nЦЕЛЬ (НОВЫЙ ФАЙЛ): " + p.as_posix() +
+ 1136:                   "\n\nТЗ:\n" + tz + "\n")
+ 1137:         answer = _ask_coder(prompt)
+ 1138:         code = _extract_code(answer)
+ 1139:         _check_patch(p, code)
+ 1140:         n_lines = len(code.splitlines())
+ 1141:         if n_lines > config.CODER_NEW_MODULE_LINES:
+ 1152:         if not ok_c:
+ 1153:             raise ValueError("новый модуль не прошёл py_compile: %s"
+ 1154:                              % msg_c)
+ 1155:         diff_text = _build_diff("", code, p.name)
+ 1156:         _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+ 1157:         add_n, rem_n = _diff_stats(diff_text)
+ 1158:         meta = {"target": str(p), "file_name": p.name,
+ 1159:                 "requirement": tz, "new_file": True, "new_module": True,
+ 1160:                 "applied": False, "added": add_n, "removed": rem_n,
+ 1161:                 "mode": "new", "src_lines": 0,
+ 1162:                 "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+ 1163:                 "ts": dt.datetime.now().isoformat(timespec="seconds")}
+ 1164:         _write_meta(d, meta)
+ 1165:         _log({"path": str(p), "tz": req_clean, "ok": True,
+ 1166:               "patch": str(d), "mode": "new", "sha256": meta["sha256"]})
+ 1167:         _lesson("кодер-модуль", "%s (%d строк): %s"
+ 1168:                 % (p.name, n_lines, req_clean[:200]))
+ 1169:         own = ("; мне можно самой — «внедри патч %s» (с резолюцией)"
+ 1170:                % d.name
+ 1171:                if self_write_resolution() is not None else "")
+ 1172:         return "\n".join(lines + [
+ 1175:             "Резервная копия создания: %s" % (d / p.name),
+ 1176:             "патч №%s ГОТОВ — применить: «примени патч %s» (броня: "
+ 1177:             "старт-проверка web\\app.py, тесты, красное — автоОткат)%s"
+ 1178:             % (d.name, d.name, own),
+ 1179:             release()])
+ 1180:     except ValueError as e:
+ 1181:         _log({"path": str(p), "tz": req_clean, "ok": False,
+ 1182:               "error": str(e)})
+ 1183:         _lesson("кодер-брак", str(e))
+ 1184:         return "\n".join(lines + [str(e), release()])
+ 1185:     except Exception as e:
+ 1186:         _log({"path": str(p), "tz": req_clean, "ok": False,
+ 1187:               "error": str(e)})
+ 1188:         _lesson("кодер-ошибка", str(e))
+ 1189:         return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
+ 1190: 
+ 1191: 
+ 1192: # ---------------------------------------------------------------
+ 1193: # Ф154 «ДИФФ ПАТЧА» (круг 25, самолечение v2): патч без диффа —
+ 1194: # чёрный ящик. Кодер пишет файл целиком, а Создатель видит ЧТО
+ 1206:     if d and not d[-1].endswith("\n"):
+ 1207:         d[-1] += "\n"
+ 1208:     return "".join(d)
+ 1209: 
+ 1210: 
+ 1211: def _diff_stats(diff_text: str) -> tuple:
+ 1212:     """(+строк, −строк) по диффу. Заголовки "+++ путь"/"--- путь" не считаются;
+ 1213:     Н1 аудита-6: добавленная строка с содержимым "+++ hi" даёт дифф-строку
+ 1214:     "++++ hi" — она КОД, а не заголовок (проверка по "+++ " с пробелом)."""
+ 1215:     add = rem = 0
+ 1216:     for line in diff_text.splitlines():
+ 1217:         if line.startswith("+") and not line.startswith("+++ "):
+ 1218:             add += 1
+ 1369: # проходят один конвейер: бэкап → запись → тесты модуля И
+ 1370: # ПРИВЯЗАННЫЕ тесты (кто импортирует модуль — тот и задаёт его
+ 1371: # поведение) → красные? автоОткат, старый файл возвращается.
+ 1372: # ---------------------------------------------------------------
+ 1373: 
+ 1374: def _typed_path(target: Path) -> str:
+ 1375:     """Путь, который Создатель может НАПЕЧАТАТЬ и пройти стража.
+ 1376: 
+ 1377:     УРОК ЖИВОГО ЛОГА (день-18, 28.11): совет дома «почини %s» с ГОЛЫМ
+ 1378:     именем файла (target.name) был неисполним — страж R1 запрещает
+ 1379:     корень дома («путь рук должен содержать подпапку»), PermissionError
+ 1380:     рвал быстрый трек изнутри, ход молча падал в мозг. Совет дома —
+ 1381:     тоже команда (Ф184): в совете живёт путь с подпапкой, прямой
+ 1382:     слэш — и в печати, и в страже.
+ 1383:     """
+ 1384:     try:
+ 1385:         return (target.resolve()
+ 1386:                 .relative_to(Path(config.HOME_DIR).resolve()).as_posix())
+ 1387:     except (ValueError, OSError):
+ 1388:         return None      # С4: вне дома — совет «почини имя» неисполним
+ 1389: 
+ 1390: 
+ 1391: def _related_tests(module_stem: str, limit: int = 3) -> list:
+ 1392:     """Тест-файлы, импортирующие модуль — по строкам импортов.
+ 1494: 
+ 1495: 
+ 1496: def _spawn_web_smoke(port: int) -> subprocess.Popen:
+ 1497:     """«python web\\app.py» старт-проверки: cwd — дом, порт — переменной
+ 1498:     среды; вывод собирается, дерево гасится снаружи."""
+ 1499:     env = dict(os.environ)
+ 1500:     env[config.CODER_SMOKE_PORT_ENV] = str(port)
+ 1501:     return subprocess.Popen(
+ 1502:         [sys.executable, "web/app.py"], cwd=str(config.HOME_DIR),
+ 1503:         env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+ 1504:         text=True, encoding="utf-8", errors="replace")
+ 1505: 
+ 1506: 
+ 1570:             if target.is_file():
+ 1571:                 target.unlink()
+ 1572:             rolled = True
+ 1573:         except OSError as e:
+ 1574:             _lesson("%s-откат-не-удался" % lesson, "%s: %s"
+ 1575:                     % (target.name, e))
+ 1576:     _log({log_key: n, "target": str(target), "ok": False,
+ 1577:           "smoke": report[:400], "rolled_back": rolled})
+ 1578:     _lesson("%s-откат" % lesson,
+ 1579:             "%s: %s, откат %s"
+ 1580:             % (target.name, why,
+ 1581:                "состоялся" if rolled else "НЕ удался"))
+ 1582:     tip = _typed_path(target)
+ 1595: 
+ 1596: 
+ 1597: def apply_patch(n: int) -> str:
+ 1598:     """ПС-2: применить патч №N — воля Создателя, произнесённая командой.
+ 1599: 
+ 1600:     Бэкап старого файла ложится рядом с патчем; запись идёт через руки
+ 1601:     (страж: путь внутри дома + канарейки). Синтаксис перепроверяется —
+ 1602:     между написанием и применением файл мог быть закодирован заново.
+ 1603:     Ф155 «БРОНЯ ПРИМЕНЕНИЯ» (круг 25): после записи — дым-тест модуля
+ 1604:     и привязанных тестов; красный — автоОткат, старый файл на месте,
+ 1605:     дом не знает о неудаче. Броня одна для всех: Создателю — как
+ 1606:     Марфе (Ф75): дом не краснеет ни от чьей руки.
+ 1607:     """
+ 1685:             # состоянию — дом не остаётся с непроверенной правкой (Ф155).
+ 1686:             return _red_rollback(n, d, target, report,
+ 1687:                                  "тесты после патча не позеленели")
+ 1688:         meta["applied"] = True
+ 1689:         meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
+ 1690:         _write_meta(d, meta)
+ 1691:         _log({"apply": n, "target": str(target), "ok": True,
+ 1692:               "startup": msg_w[:120], "smoke": report[:200]})
+ 1693:         _lesson("кодер-применение", "%s -> %s" % (n, target.name))
+ 1694:         # УКАЗ 08.12: отчёт правки — в форме указа Создателя
+ 1695:         changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
+ 1696:         ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
+ 1697:                 "Старт web\\app.py: %s. Резервная копия: %s"
+ 1737:             # файл был НОВЫМ: честный откат — вернуть отсутствие
+ 1738:             try:
+ 1739:                 if target.is_file():
+ 1740:                     target.unlink()
+ 1741:                 meta["applied"] = False
+ 1742:                 _write_meta(d, meta)
+ 1743:                 _log({"rollback": n, "target": str(target), "ok": True,
+ 1744:                       "note": "новый файл убран"})
+ 1745:                 return ("патч №%d ОТКАЧЕН: новый файл %s убран — дом как "
+ 1746:                         "до патча" % (n, target))
+ 1747:             except OSError as e:
+ 1748:                 return ("новый файл %s не убрался: %s — удали руками или "
+ 1749:                         "скажи архитектору" % (target, e))
+ 1761:             _lesson("откат-красный",
+ 1762:                     "%s: тесты на СТАРОМ коде красные — патч не был "
+ 1763:                     "виноват? %s" % (target.name, report[:200]))
+ 1764:             tail = " (но тесты на старом коде красные: %s)" % report[:160]
+ 1765:         else:
+ 1766:             tail = ""
+ 1767:         _log({"rollback": n, "target": str(target), "ok": True})
+ 1768:         return ("патч №%d ОТКАЧЕН: %s вернулся из бэкапа%s"
+ 1769:                 % (n, target, tail))
+ 1770: 
+ 1771: 
+ 1772: def list_patches() -> str:
+ 1773:     """Список патчей песочницы: №, цель, требование, статус."""
+ 1860:     test_file = config.HOME_DIR / "tests" / ("test_%s.py" % target.stem)
+ 1861:     related = _related_tests(target.stem)
+ 1862:     # УРОК ЖИВОГО ЛОГА (день-18): станция ответила «pytest test_krug26_circle.py
+ 1863:     # (код 4) no tests ran» — броня звала тесты ГОЛЫМ именем, а pytest
+ 1864:     # бежит из корня дома, где тестов нет (они в tests\). Код 4 — не
+ 1865:     # «красные тесты», а «файл не найден»: броня валила патч молча,
+ 1866:     # не запустив ни одного теста. Путь — tests\<имя>, как их видит
+ 1867:     # pytest из корня дома.
+ 1868:     # posix-пути: лог дома и якоря видят tests/test_x.py одинаково на
+ 1869:     # берегу и на Windows (str(Path(...)) на Windows даёт обратные слэши)
+ 1870:     files = (["tests/" + test_file.name] if test_file.is_file()
+ 1871:              else []) + ["tests/" + n for n in related]
+ 1872:     # Ф161 «МАСТЕРСКАЯ» (круг 26): патч в core\customtools\ проверяется
+ 1900:         if files:
+ 1901:             rc, tail = _run_pytest(files, config.SELF_WRITE_TEST_SEC)
+ 1902:             return (rc == 0,
+ 1903:                     ("pytest %s (код %d)\n%s"
+ 1904:                      % (" ".join(files), rc, tail)).strip())
+ 1905:         import py_compile
+ 1906:         py_compile.compile(str(target), doraise=True)
+ 1907:         return True, ("компиляция ОК (тестов модуля нет: tests/%s)"
+ 1908:                       % test_file.name)
+ 1909:     except subprocess.TimeoutExpired:
+ 1910:         return False, ("дым-тест не уложился в %d с — считаю провалом"
+ 1911:                        % config.SELF_WRITE_TEST_SEC)
+ 1912:     except Exception as e:
+ 2003:                                  verb="ВНЕДРЁН", log_key="self_apply",
+ 2004:                                  lesson="самовнедрение")
+ 2005:         meta["applied"] = True
+ 2006:         meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
+ 2007:         meta["self_applied"] = True
+ 2008:         _write_meta(d, meta)
+ 2009:         _log({"self_apply": n, "target": str(target), "ok": True,
+ 2010:               "startup": msg_w[:120], "smoke": report[:200]})
+ 2011:         _lesson("самовнедрение", "%s -> %s" % (n, target.name))
+ 2012:         # УКАЗ 08.12: отчёт правки — в форме указа Создателя
+ 2013:         changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
+ 2014:         ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
+ 2015:                 "Старт web\\app.py: %s. Резервная копия: %s"
+========================================================================
+repair.py :: self_apply / apply_patch  (поиск: def self_apply, def apply_patch)
+ 1594:                report, advice))
+ 1595: 
+ 1596: 
+ 1597: def apply_patch(n: int) -> str:
+ 1598:     """ПС-2: применить патч №N — воля Создателя, произнесённая командой.
+ 1599: 
+ 1600:     Бэкап старого файла ложится рядом с патчем; запись идёт через руки
+ 1913:         return False, "дым-тест упал: %s: %s" % (type(e).__name__, e)
+ 1914: 
+ 1915: 
+ 1916: def self_apply(n: int) -> str:
+ 1917:     """Ф75: Марфа внедряет патч №N САМА — с резолюцией, бэкапом,
+ 1918:     дым-тестом и автоОткатом.
+ 1919: 
+
+### ФАЙЛ core/selfbuild.py, всего строк: 950
+========================================================================
+selfbuild.py :: def log_event  (строки 181-241 из 950)
+  181:     st = load_state(data_dir)
+  182:     st["стоп"] = bool(on)
+  183:     st["стоп_время"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+  184:     save_state(st, data_dir)
+  185: 
+  186: 
+  187: # ---- лог — истина (ТЗ, п.6) ----
+  188: import threading as _threading
+  189: _log_lock = _threading.Lock()
+  190: 
+  191: def log_event(event, goal="", detail="", result="", logs_dir=None):
+  192:     p = _logs(logs_dir) / "selfbuild.jsonl"
+  193:     p.parent.mkdir(parents=True, exist_ok=True)
+  194:     rec = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+  195:            "событие": event, "цель": goal, "деталь": detail, "результат": result}
+  196:     with _log_lock:
+  197:         with open(p, "a", encoding="utf-8") as f:
+  198:             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+  199:     return rec
+  200: 
+  201: 
+  202: # ---- отчёт — артефакт (ТЗ, п.3.5, AC5) ----
+  203: def write_report(found, done, worked, lesson_text, artifacts, goal, data_dir=None):
+  204:     d = _data(data_dir) / "reports"
+  205:     d.mkdir(parents=True, exist_ok=True)
+  206:     name = "selfbuild_" + datetime.now().strftime("%Y%m%d_%H%M%S") + ".json"
+  207:     rep = {
+  208:         "цель": goal,
+  209:         "что_нашла": found,
+  210:         "что_сделала": done,
+  211:         "что_сработало": worked,
+  212:         "урок": lesson_text,
+  213:         "артефакты": list(artifacts or []),
+  214:         "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+  215:     }
+  216:     (d / name).write_text(json.dumps(rep, ensure_ascii=False, indent=1), encoding="utf-8")
+  217:     return name
+  218: 
+  219: 
+  220: # ---- урок — обязателен (AC4), в формате существующего журнала ----
+  221: LESSON_KIND_KEYS = ("kind", "вид", "тип")
+  222: LESSON_TEXT_KEYS = ("text", "текст", "урок", "lesson")
+  223: LESSON_TIME_KEYS = ("ts", "time", "время", "дата", "date", "when")
+  224: 
+  225: 
+  226: def write_lesson(kind, text, data_dir=None):
+  227:     p = _journal(data_dir)
+  228:     p.parent.mkdir(parents=True, exist_ok=True)
+  229:     data = None
+  230:     if p.exists():
+  231:         try:
+  232:             data = json.loads(p.read_text(encoding="utf-8-sig"))
+  233:         except Exception:
+  234:             data = None
+  235:     entry = {"kind": kind, "text": text,
+  236:              "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+  237:     if isinstance(data, list) and data and isinstance(data[-1], dict):
+  238:         sample = data[-1]
+  239:         shaped = {}
+  240:         for k in sample:
+  241:             lk = k.lower()
+========================================================================
+selfbuild.py :: вторые писатели selfbuild.jsonl  (поиск: selfbuild\.jsonl, \bopen\(.*\"a\")
+    1: # -*- coding: utf-8 -*-
+    2: """МАРФА — движок самостройки (ТЗ «САМОСТРОЙКА МАРФЫ», круг 55).
+    3: 
+    4: Право инициативы — по правилам ТЗ:
+    5:   зоны (зелёная/жёлтая/красная), мягкое вето, лимиты (1 самостройка
+    6:   за 2 часа, не больше 3 в день), тихий час 01:30-07:00, стоп-слово,
+    7:   лог — истина (logs/selfbuild.jsonl), отчёт — артефакт (data/reports/),
+    8:   урок обязателен (journal/lessons.json), карта слабых мест
+    9:   (data/weak_spots.json), дневник (data/diary/).
+   10: 
+   11: Сам движок живёт в зелёной зоне: только новые файлы, data/, journal/,
+   12: logs/. Живые модули дома не трогает. Контур цикла (наблюдение ->
+   13: гипотеза -> план -> песочница -> тест -> внедрение -> урок -> отчёт)
+  186: 
+  187: # ---- лог — истина (ТЗ, п.6) ----
+  188: import threading as _threading
+  189: _log_lock = _threading.Lock()
+  190: 
+  191: def log_event(event, goal="", detail="", result="", logs_dir=None):
+  192:     p = _logs(logs_dir) / "selfbuild.jsonl"
+  193:     p.parent.mkdir(parents=True, exist_ok=True)
+  194:     rec = {"ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+  195:            "событие": event, "цель": goal, "деталь": detail, "результат": result}
+  196:     with _log_lock:
+  197:         with open(p, "a", encoding="utf-8") as f:
+  198:             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+  199:     return rec
+  200: 
+  201: 
+  202: # ---- отчёт — артефакт (ТЗ, п.3.5, AC5) ----
+  203: def write_report(found, done, worked, lesson_text, artifacts, goal, data_dir=None):
+  335: # ---- дневник самостройки (ТЗ, фишка 1) ----
+  336: def diary_line(text, day=None, data_dir=None):
+  337:     day = day or datetime.now()
+  338:     d = _data(data_dir) / "diary"
+  339:     d.mkdir(parents=True, exist_ok=True)
+  340:     p = d / (day.strftime("%Y-%m-%d") + ".md")
+  341:     with open(p, "a", encoding="utf-8") as f:
+  342:         f.write("- " + day.strftime("%H:%M") + " — " + text + "\n")
+  343:     return p.name
+  344: 
+  345: 
+  346: # ---- цикл: вход и выход (контур приедит в круге 56) ----
+  347: def begin_cycle(goal, target_path, now=None, data_dir=None, logs_dir=None,
+========================================================================
+selfbuild.py :: def tick_work  (строки 730-815 из 950)
+  730:     if аспект == "данные-рост":
+  731:         return _scan_growth(data_dir)
+  732:     return []
+  733: 
+  734: 
+  735: def tick_work(now=None, data_dir=None, logs_dir=None):
+  736:     """КРУГ 59: одно настоящее рабочее дело дома над собой.
+  737: 
+  738:     Расписание Ф75 зовёт каждые 15 минут (job «selfbuild-work»); лимиты
+  739:     — can_work. Находки -> уроки (до трёх за дело), очередь дел
+  740:     (data/selfbuild_queue.json), Traceback/мёртвый орган -> досье
+  741:     Создателю, живой доклад в диалог (раз в час). Бед не нашла —
+  742:     честная тихая телеметрия, без спама уроками.
+  743:     """
+  744:     now = now or datetime.now()
+  745:     ok, why = can_work(now, data_dir)
+  746:     if not ok:
+  747:         return "тихо: " + why
+  748:     st = load_state(data_dir)
+  749:     i = int(st.get("аспект_офсет") or 0) % len(_АСПЕКТЫ)
+  750:     аспект = _АСПЕКТЫ[i]
+  751:     st["аспект_офсет"] = i + 1
+  752:     save_state(st, data_dir)
+  753:     находки = _аспект_дело(аспект, data_dir, logs_dir, now)
+  754:     уроков = 0
+  755:     for н in находки[:5]:
+  756:         _queue_add(н, data_dir)
+  757:         if "Traceback" in н or "орган болен" in н:
+  758:             _propose(н.split(":")[0][:60], _досье_на_беду(н), data_dir)
+  759:     if находки:
+  760:         for н in находки[:3]:
+  761:             write_lesson("самостройка-работа", аспект + ": " + str(н)[:200],
+  762:                          data_dir)
+  763:             уроков += 1
+  764:         log_event("работа", goal=аспект,
+  765:                   detail="; ".join(str(x) for x in находки)[:300],
+  766:                   result="уроков: %d" % уроков, logs_dir=logs_dir)
+  767:         _сказать_создателю(
+  768:             "Самостройка (%s): %s. Уроки записала, дело взяла в работу."
+  769:             % (аспект, "; ".join(str(x) for x in находки)[:220]),
+  770:             data_dir, now)
+  771:     else:
+  772:         log_event("работа", goal=аспект, detail="бед не нашла",
+  773:                   result="чисто", logs_dir=logs_dir)
+  774:     # КРУГ 59/продолжение: автоправка — одно настоящее дело за тик.
+  775:     # Верхнее открытое дело с явным .py -> полный конвейер ремонта:
+  776:     # make_patch -> self_apply (бэкап, старт-проверка, тесты,
+  777:     # автоОткат — броня живёт в самом конвейере). Без резолюции
+  778:     # самовнедрения — честный журнал: ждёт Создателя.
+  779:     if st.get("автоправка"):
+  780:         from core import repair as _repair
+  781:         дело = claim_top_weak_spot(data_dir)
+  782:         if дело is None:
+  783:             log_event("самоправка", detail="очередь дел пуста",
+  784:                       result="дел нет", logs_dir=logs_dir)
+  785:         else:
+  786:             находка = str(дело.get("находка") or "")
+  787:             цель = находка.split(":")[0].strip().replace("\\", "/")
+  788:             if not цель.endswith(".py") or "/" not in цель:
+  789:                 log_event("самоправка",
+  790:                           detail="нет явного файла: " + находка[:120],
+  791:                           result="пропуск", logs_dir=logs_dir)
+  792:             else:
+  793:                 _ok, _why = begin_cycle("автоправка: " + находка[:60], цель,
+  794:                                         now=now, data_dir=data_dir,
+  795:                                         logs_dir=logs_dir)
+  796:                 if not _ok:
+  797:                     log_event("самоправка", goal=цель,
+  798:                               detail="контур отказал: " + str(_why),
+  799:                               result="пропуск", logs_dir=logs_dir)
+  800:                 elif _repair.self_write_resolution() is None:
+  801:                     log_event("самоправка", goal=цель,
+  802:                               detail="нет резолюции самовнедрения",
+  803:                               result="ждёт Создателя", logs_dir=logs_dir)
+  804:                 else:
+  805:                     _rep = _repair.make_patch(цель, находка)
+  806:                     _число = ""
+  807:                     _i = _rep.find("патч №")
+  808:                     if _i >= 0:
+  809:                         for _ch in _rep[_i + 6:]:
+  810:                             if _ch.isdigit():
+  811:                                 _число += _ch
+  812:                             elif _число:
+  813:                                 break
+  814:                     if not _число:
+  815:                         log_event("самоправка", goal=цель,
+========================================================================
+selfbuild.py :: лимиты и режим  (поиск: WORK_MAX_PER_DAY, WORK_COOLDOWN_MIN, def set_mode, def load_state)
+  103: 
+  104: # ---- состояние и лимиты ----
+  105: def _state_path(data_dir=None):
+  106:     return _data(data_dir) / "selfbuild_state.json"
+  107: 
+  108: 
+  109: def load_state(data_dir=None):
+  110:     p = _state_path(data_dir)
+  111:     if not p.exists():
+  112:         return {}
+  113:     try:
+  114:         return json.loads(p.read_text(encoding="utf-8-sig"))
+  115:     except Exception:
+  444: # Создателю. Свой код дом НЕ правит (закон ТЗ самостройки): серьёзная
+  445: # находка — досье в data/selfbuild/proposals/, решение за Создателем.
+  446: # Лимиты круга 59: перерыв 30 минут между делами, до 10 дел в день,
+  447: # тихий час 01:30-07:00 и стоп-слово — как в ТЗ; ночью дом спит
+  448: # (проверяет расписание, не самостройка: её работы дневные).
+  449: 
+  450: WORK_COOLDOWN_MIN = 30
+  451: WORK_MAX_PER_DAY = 10
+  452: REPORT_EVERY_MIN = 60
+  453: 
+  454: _АСПЕКТЫ = ("логи-хвост", "органы-компиляция", "страж-телеметрия",
+  455:             "диалог-здоровье", "данные-рост")
+  456: 
+  457: _ПЛОХИЕ_МАРКЕРЫ = ("Traceback (most recent call last)", "ERROR", "СБОЙ")
+  465:     if st.get("стоп"):
+  466:         return False, "стоп-слово: рабочая самостройка выключена"
+  467:     if quiet_now(now):
+  468:         return False, "тихий час (01:30-07:00)"
+  469:     день = now.strftime("%Y-%m-%d")
+  470:     сегодня = st.get("работа_сегодня") or {}
+  471:     if сегодня.get("дата") == день and (сегодня.get("дела") or 0) >= WORK_MAX_PER_DAY:
+  472:         return False, "лимит: уже %d рабочих дел сегодня" % WORK_MAX_PER_DAY
+  473:     последний = st.get("последняя_работа")
+  474:     if последний:
+  475:         try:
+  476:             прошлый = datetime.strptime(последний, "%Y-%m-%d %H:%M:%S")
+  477:             минут = (now - прошлый).total_seconds() / 60.0
+  478:             if минут < WORK_COOLDOWN_MIN:
+  479:                 return False, ("перерыв между делами: %.0f мин из %d"
+  480:                                % (минут, WORK_COOLDOWN_MIN))
+  481:         except ValueError:
+  482:             pass
+  483:     return True, ""
+  484: 
+  485: 
+  486: def register_work(now=None, data_dir=None):
+  931:     _сказать_создателю(доклад, data_dir, now)
+  932:     return "аудит: органов %d, больных %d, находок %d" % (
+  933:         органов, больных, len(находки))
+  934: # <<< самостройка: РАБОЧИЙ КОНТУР (круг 59)
+  935: 
+  936: 
+  937: def set_mode(автоправка=True):
+  938:     """Круг 63/65: переключить режим самостройки (автоправка vs щадящий)."""
+  939:     try:
+  940:         st = load_state()
+  941:     except Exception:
+  942:         st = {}
+  943:     auto = bool(автоправка)
+========================================================================
+selfbuild.py :: импорты repair  (поиск: ^import, ^from)
+   21: import json
+   22: import os
+   23: from datetime import datetime, timedelta
+   24: from pathlib import Path
+  188: import threading as _threading
+
+### ФАЙЛ core/agent.py, всего строк: 4872
+========================================================================
+agent.py :: diaryday-ветка «что было»  (поиск: diaryday, что было, последн)
+   87: №5 — «переведи текст на английский» уезжало в конвертер величин.
+   88: №6 — «я — устал» записывало имя «устал». №7 — «задача-минимум»
+   89: ставила задачу «минимум». №9 — ответ под чужим ключом терялся, если
+   90: мозг дал его ВМЕСТЕ с действием. №10 — decision не-словарём уезжал
+   91: в чат сырым str(). №11 — запасное ядро стояло вне брони (500 панели).
+   92: №13 — разрешённая степень 999999**1000 крашила str() на Python 3.11+
+   93: (лимит 4300 цифр): у математики появился потолок цифр результата.
+   94: Остальное — границы слов, валидация чисел, порядок веток, эхо по двум
+   95: последним ответам, броня диспетчера в handle.
+   96: """
+   97: from __future__ import annotations
+   98: 
+   99: import ast
+  100: import datetime as dt
+  101: import json
+  102: import math
+  103: import operator as _op
+  123: # функцию → UnboundLocalError → броня глотала и уводила в мозг.
+  124: # Два рефлекса были мертвы с рождения; в журнале — «быстрая-упала».
+  125: from core import chance, reminders                # круг 3: жребий (Ф20-Ф21) + будильник (Ф10)
+  126: from core import holidays, worldtime, stretch, pomodoro  # круг 4: время и здоровье (Ф26-Ф30)
+  127: from core import talkstats, echo_search, dayroll, weekroll, moodlog  # круг 5: разговор (Ф31-Ф35)
+  128: from core import agenda, filefind, legacy, shelf, weight  # круг 6: дом и его тело (Ф36-Ф40)
+  129: from core import answercache, promptweight, brainhealth, energy  # круг 7: скорость (Ф41, Ф43-Ф45, день-9)
+  130: from core import seal, shores, borders            # круг 8: печати и калитка (Ф46, Ф48-Ф49, день-9)
+  131: from core import semantic, diaryday, personcard, dialogexport  # круг 9: смыслы и архив (Ф52-Ф55, день-9)
+  132: from core import dialog   # Ф160 (круг 42): марка [голосом] текущего хода — единый формат с историей
+  133: from core import uptime as _uptime   # H7 аудита: момент рождения процесса — импорт модуля
+  134: # (панель поднимает агента на старте), а не первый запрос
+  135: from core.brain import BrainClient, is_refusal
+  136: from core.memory import Memory
+  137: from core import ctxvalve  # Ф185 «КРАН» (круг 31): живая правда о контексте сервера
+  138: from core import kladovaya  # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, следующий ход дочитывает
+  139: from core import speechmode  # Ф186 «РЕЖИМЫ РЕЧИ» (круг 31): темп ответов — голосом Создателя
+  223:     "свои слова — позови speak и положи текст в args.text. Не зови code_patch "
+  224:     "ради озвучки: голос уже орган дома, создавать его не нужно."
+  225: )
+  226: 
+  227: # КРУГ 42 «СЫРОЙ ГОЛОС» (№485, решение с Создателем день-21): расшифровка
+  228: # ушей едет в мозг СЫРОЙ — вся нормализация запрещена по пути (память
+  229: # хранит исходник, толкование живёт в ходе). Значит, мозг обязан ЗНАТЬ,
+  230: # что сырой голос — его будни, и как читать из него задачу: междометия —
+  231: # шум, самоправка — верить последней версии, двоящееся число — короткий
+  232: # вопрос, а не угаданное действие; обращение «Марфа» — не часть задачи.
+  233: # Марка [голосом] — и на ТЕКУЩЕМ ходе (продление Ф160, см. ask_json в
+  234: # _dispatch): закон видит, ЧТО читает. Замер: 301 симв = 151 ток.
+  235: VOICE_RAW_LAW = (
+  236:     "ГОЛОСОВЫЕ ХОДЫ — СЫРАЯ РАСШИФРОВКА УШЕЙ: междометия («ну», «это», "
+  237:     "«короче») — шум, не часть задачи; самоправка («нет, стоп, лучше…») — "
+  238:     "верь последней версии; если после этого число или имя всё равно "
+  239:     "двоится (шесть/семь) — задай короткий вопрос в answer БЕЗ action; "
+  240:     "обращение «Марфа» — не часть задачи."
+  241: )
+  242: 
+  243: # КРУГ 42 «КАЧЕСТВО БИЛЕТОВ» (№486): слуга-кодер (7B) получает работу
+  244: # БИЛЕТОМ от мозга (30B): {"action": {"tool", "args"}} — намерение, а не
+  245: # код и не протокол (файл читает дом, промпт слуге собирает Python).
+  246: # Дыры, которые лечит закон: выдуманные имена инструментов (set_alarm
+  439: # МОЗГ v3 «АНТИ-ЭХО» (23.11, вечер-3 — урок живого лога):
+  440: # на два РАЗНЫХ вопроса мозг ответил ДОСЛОВНО одним текстом
+  441: # («Стать лучше для меня — это…» дважды), а на прямые вопросы про
+  442: # путь и время трижды вернул пустоту («Нет ответа»). Это не эволюция,
+  443: # а зацикливание — Создатель сам поставил диагноз и потребовал
+  444: # лечение начинать с признания ошибки. Лечение: пустой или повторный
+  445: # ответ переспрашивается ОДИН раз с уколом в тело запроса; повторился
+  446: # снова — Марфа честно говорит «я зациклилась», а не выдаёт эхо за
+  447: # ответ. Сверка — с последними ответами Марфы в истории (текущий ход
+  448: # в неё ещё не дописан: панель кладёт ходы ПОСЛЕ ответа).
+  449: # ---------------------------------------------------------------
+  450: def _norm_echo(s: str) -> str:
+  451:     """Нормализация для сверки эха: без регистра, ё, пунктуации
+  452:     и лишних пробелов — «Стать лучше…» и «стать лучше!» одно эхо.
+  453:     """
+  454:     s = str(s or "").lower().replace("ё", "е")
+  455:     s = re.sub(r"[«»\"'()\[\]{}.,;:!?…\-–—_/\\]+", " ", s)
+  507:         elif isinstance(v, (int, float)):
+  508:             return False
+  509:         elif v:
+  510:             return False
+  511:     return True
+  512: 
+  513: 
+  514: def _assistant_texts(history, limit: int = 2) -> list:
+  515:     """РАУНД 4 №15: последние N ответов Марфы (с конца, свежие первыми).
+  516: 
+  517:     Эхо сверялось только с ПОСЛЕДНИМ ответом — цикл A→B→A проходил
+  518:     насквозь: третий ход повторял первый, а сверка видела второй.
+  519:     Теперь смотрим два последних: короткий цикл ловится честно.
+  520:     H9: ход приходит и в формате мозга (content), и в формате
+  521:     DialogStore (text) — берём оба, кто первый непустой.
+  522:     """
+  523:     out: list = []
+  524:     for t in reversed(history or []):
+  525:         if isinstance(t, dict) and t.get("role") == "assistant":
+  526:             content = t.get("content")
+  527:             if not (isinstance(content, str) and content.strip()):
+  529:             if isinstance(content, str) and content.strip():
+  530:                 out.append(content)
+  531:                 if len(out) >= limit:
+  532:                     break
+  533:     return out
+  534: 
+  535: 
+  536: def _last_assistant_text(history) -> str:
+  537:     """Последний ответ Марфы в истории (совместимость с каноном)."""
+  538:     got = _assistant_texts(history, 1)
+  539:     return got[0] if got else ""
+  540: 
+  541: 
+  542: # Короткие ответы («Согласна», «Да», «не знаю») повторяются честно —
+  543: # Создатель сам требует односложные ответы на прямые вопросы; эхо —
+  544: # это дословный повтор ДЛИННОГО текста (в живом логе — 400+ символов)
+  545: _ECHO_MIN_LEN = 60
+  756:     "<результат>». Лишь если без Создателя физически невозможно — "
+  757:     "скажи прямо: «Блокер: <причина>».]"
+  758: )
+  759: 
+  760: 
+  761: def _asks_permission(answer: str) -> bool:
+  762:     """Ответ Марфы — вопрос-разрешение на действие? (круг 66)
+  763: 
+  764:     Смотрю ХВОСТ ответа (последние 260 знаков): глагол действия в
+  765:     инфинитиве/будущем времени рядом с «?» ИЛИ готовая идиома
+  766:     разрешения («стоит ли», «давай я», «что выйдет?»). «Как тебя
+  767:     зовут?» и «налить чаю?» — мимо: нет глагола поставленной задачи.
+  768:     Длинное сообщение с вопросом в середине — не спрашивание.
+  769:     """
+  770:     t = str(answer or "").strip()
+  771:     if len(t) > 1200 or not t.endswith("?"):
+  772:         return False
+ 1063:                 else "камера: нет модуля opencv — скажи «проверь камеру», "
+ 1064:                      "аптечка поставит его сама (пакет тяжёлый, "
+ 1065:                      "до 15 минут, обычно быстрее)")
+ 1066:     try:
+ 1067:         started = _uptime.started_hhmm()
+ 1068:     except Exception as e:
+ 1069:         _lesson("сенсор-упал", "uptime: %s: %s" % (type(e).__name__, e))
+ 1070:         started = "?"
+ 1071:     # ВНУТРЕННЯЯ ЖИЗНЬ (23.11): чувства, сон и последняя мысль — каждый
+ 1072:     # сенсор в своей броне (закон №10 раунда 3): упавший барометр не
+ 1073:     # выдаёт себя за «мозг недоступен», состояние деградирует построчно
+ 1074:     try:
+ 1075:         inner_note = "чувства: " + feelings.state_line()
+ 1076:     except Exception as e:
+ 1077:         _lesson("сенсор-упал", "чувства: %s: %s" % (type(e).__name__, e))
+ 1078:         inner_note = "чувства: барометр молчит — расскажи архитектору"
+ 1079:     try:
+ 1937:             return Reply(loghygiene.render(), "python", "hygiene")
+ 1938:         # Ф53-Ф55 «Смыслы и архив» — круг 9 (день-9): дневник за дату,
+ 1939:         # визитка Создателя, экспорт разговора. Ф51 (слуга-эмбеддер) —
+ 1940:         # кнопка 93; Ф52 (смыслы) стоит выше — у дословного «вспомни»
+ 1941:         if re.match(r"^(?:что\s+было|дневник\s+за|что\s+случилось)\s+\S",
+ 1942:                     lowq):
+ 1943:             payload = re.sub(r"^(?:что\s+было|дневник\s+за|что\s+случилось)"
+ 1944:                              r"\s+", "", lowq).rstrip("?.!")
+ 1945:             day = diaryday.parse_date(payload)
+ 1946:             if day is not None:
+ 1947:                 return Reply(diaryday.render(day), "python", "diaryday")
+ 1948:             # КРУГ 24, Ф135/Ф127: «что было <сколько> назад» и «что было
+ 1949:             # впервые» — не даты дневника: это взгляд назад по памяти
+ 1950:             # (lifeclock) и первые разы дома (curiosity), обе ветки ниже.
+ 1951:             # Дневник дня пропускает их дальше — закон «точное над
+ 1952:             # жадным»: жадный генерал не съедает чужую точную команду.
+ 1953:             # не дата — падаем в мозг, не перехватываем (как «вычисли» при
+ 1954:             # не-арифметике). Подсказка «скажи что было вчера» — только
+ 1955:             # когда Создатель ЯВНО спросил про день/дату.
+ 1956:             if re.search(r"\b(?:вчера|сегодня|завтра|позавчера|числ|"
+ 1957:                          r"месяц|год|январ|феврал|март|апрел|ма[йя]|июн|"
+ 1958:                          r"июл|август|сентябр|октябр|ноябр|декабр)\b",
+ 1959:                          payload):
+ 1960:                 return Reply("не разобрала дату «%s» — скажи «что было вчера» "
+ 1961:                              "или «что было 20 ноября»" % payload,
+ 1962:                              "python", "diaryday")
+ 1963:         if lowq in ("что ты помнишь обо мне", "что ты знаешь обо мне",
+ 1964:                     "что ты помнишь про меня", "расскажи обо мне"):
+ 1965:             return Reply(personcard.render(), "python", "personcard")
+ 1966:         if lowq in ("сохрани наш разговор", "сохрани разговор",
+ 1967:                     "сохрани беседу"):
+ 1968:             return Reply(dialogexport.export(), "python", "dialogexport")
+ 1969:         if lowq in ("разговоры", "сохранённые разговоры",
+ 1970:                     "сохраненные разговоры"):
+ 2025:                     dream = got_dream[1]
+ 2026:             except Exception:
+ 2027:                 dream = None
+ 2028:             return Reply(sleep.morning_text(dream=dream), "python", "sleep")
+ 2029:         # СОН: честный статус прямо сейчас
+ 2030:         if lowq in ("ты спишь", "ты не спишь"):
+ 2031:             return Reply(sleep.status_text() or"не сплю — день на дворе",
+ 2032:                          "python", "sleep")
+ 2033:         # МЫСЛИ: последний сон — «что тебе снилось»
+ 2034:         # Ф170 (круг 27, живой лог дня-16): «ЧТо тебе сегодня снилось?» —
+ 2035:         # слово «сегодня» роняло фразу с органа снов в мозг, и тот
+ 2036:         # фантазировал «образы, связанные с предназначением». Орган
+ 2037:         # снов — первые руки: живые варианты фразы узнаются все
+ 2038:         if lowq in ("что тебе снилось", "что снилось", "сны", "расскажи сон",
+ 2039:                     "что тебе сегодня снилось", "что тебе снилось сегодня",
+ 2040:                     "что сегодня снилось", "что снилось сегодня",
+ 2041:                     "что тебе приснилось", "что тебе сегодня приснилось"):
+ 2300:                 _dialog = _DS()
+ 2301:             except Exception:
+ 2302:                 _dialog = None
+ 2303:             return Reply(_greet.greeting_text(dialog=_dialog),
+ 2304:                          "python", "greet")
+ 2305:         # Ф4 «что нового» (23.11): дайджест жизни дома за отсутствие —
+ 2306:         # мысли, сны, новые воспоминания, открытые вопросы; каждый
+ 2307:         # орган в своей броне, тишина — тоже честный ответ
+ 2308:         if lowq in ("что нового", "что случилось", "что было",
+ 2309:                     "что было пока меня нет", "расскажи новости"):
+ 2310:             from core import digest as _digest
+ 2311:             from core.dialog import DialogStore as _DS
+ 2312:             try:
+ 2313:                 _dialog = _DS()
+ 2314:             except Exception:
+ 2315:                 _dialog = None
+ 2316:             return Reply(_digest.what_is_new(dialog=_dialog,
+ 2317:                                              memory=self.memory),
+ 2343:         # Г-2, глаза дома: дескриптор экрана от сенсора 8083, мозг молчит.
+ 2344:         # Граница слова обязательна: «посмотрим» — не команда глазам.
+ 2345:         # v2 (22.11): «что ты видишь» — тоже команда — так спрашивает
+ 2346:         # Создатель, и ответ должен прийти сразу, а не «дай команду посмотри».
+ 2347:         if (lowq in ("что на экране", "опиши экран") or lowq == "посмотри"
+ 2348:                 or low.startswith("посмотри ") or low.startswith("посмотри,")
+ 2349:                 or low.startswith("что ты видишь") or low.startswith("что видишь")):
+ 2350:             return Reply(eyes.describe_text(), "python", "eyes")
+ 2351:         # №3 «что изменилось» (роадмап 30): пиксельная сверка с последним
+ 2352:         # взглядом — земная истина без сенсора и без мозга (урок v1.5).
+ 2353:         # Эталон — кадр любого взгляда: «посмотри», «найди», дескриптор рук
+ 2354:         if lowq in ("что изменилось", "что изменилось на экране",
+ 2355:                     "что поменялось", "что поменялось на экране"):
+ 2356:             return Reply(eyes.whats_changed_text(), "python", "changed")
+ 2357:         # №4 «запомни экран» (роадмап 30): снимок + описание в
+ 2358:         # data\screenshots\ + строка в память — экран становится
+ 2359:         # воспоминанием, «вспомни экран» его найдёт
+ 2556:             return Reply(_voice.wake_throat(), "python", "throat_wake")
+ 2557:         if lowq in ("уложи горло", "останови горло", "выключи горло"):
+ 2558:             from core import voice as _voice
+ 2559:             return Reply(_voice.lay_throat(), "python", "throat_lay")
+ 2560:         if lowq in ("проверь голос", "проверка голоса", "как голос"):
+ 2561:             from core import voice as _voice
+ 2562:             return Reply(_voice.selftest(), "python", "voice")
+ 2563:         # Ф160 «ПАМЯТЬ МИКРОФОНА» (круг 26, живой лог дня-15: «Что я
+ 2564:         # говорил в микрофон?» — мозг честно цитировал ПОСЛЕДНЮЮ
+ 2565:         # реплику, печатанную в чат, дважды подряд; «Я сказал это в
+ 2566:         # микрофон?» — цитировал сам вопрос. Мозг не видит ИСТОЧНИК
+ 2567:         # реплики — голос и клавиатура для него неразличимы). Теперь
+ 2568:         # вопрос о микрофоне отвечает ОРГАН из первых рук — сессия
+ 2569:         # voice и её журнал, время — человеческими словами. Мозг
+ 2570:         # молчит: на вопрос о факте — факт, не фантазия (R13).
+ 2571:         m = re.match(r"^что я (?:сейчас\s+)?(?:говорил|сказал|озвучил)"
+ 2572:                      r"(?:\s+сейчас)?\s+в\s*микрофон(?:е)?\s*\??$", lowq)
+ 2611:         # ВЫШЕ генерала буфера (РАУНД 4 №3).
+ 2612:         m = re.match(r"^прочитай\s+вслух[\s:,;—-]+(.+?)\s*$",
+ 2613:                      t, re.IGNORECASE | re.DOTALL)
+ 2614:         if m:
+ 2615:             from core import voice as _voice
+ 2616:             return Reply(_voice.read_aloud(m.group(1)),
+ 2617:                          "python", "read_aloud")
+ 2618:         if lowq == "прочитай вслух":
+ 2619:             return Reply("что прочитать вслух? экран, дневник, последний "
+ 2620:                          "ответ или визитку", "python", "read_aloud")
+ 2621:         if lowq in ("прочитай экран", "прочитай что на экране",
+ 2622:                     "прочитай надписи", "прочитай надписи на экране",
+ 2623:                     "что написано на экране"):
+ 2624:             from core import eyes as _eyes
+ 2625:             return Reply(_eyes.read_texts_text(), "python", "read_screen")
+ 2626:         if lowq in ("что в буфере", "прочитай буфер", "буфер",
+ 2627:                     "что в буфере обмена"):
+ 3062:         if lowq in ("спроси меня о чём-нибудь", "спроси меня",
+ 3063:                     "задай мне вопрос"):
+ 3064:             from core import curiosity
+ 3065:             return Reply(curiosity.ask_me(), "python", "curiosity")
+ 3066:         if lowq in ("что тебе интересно", "твои интересы",
+ 3067:                     "чем ты интересуешься"):
+ 3068:             from core import curiosity
+ 3069:             return Reply(curiosity.interests(), "python", "curiosity")
+ 3070:         if lowq in ("что было впервые", "какие первые разы",
+ 3071:                     "первый раз в доме"):
+ 3072:             from core import curiosity
+ 3073:             return Reply(curiosity.first_times(), "python", "curiosity")
+ 3074:         if lowq in ("что навсегда", "что помнишь навсегда",
+ 3075:                     "вечные воспоминания"):
+ 3076:             from core import curiosity
+ 3077:             return Reply(curiosity.forever_list(), "python", "curiosity")
+ 3078:         # АССОЦИАЦИИ (core/assoc.py, Ф129–Ф133)
+ 3094:         if m:
+ 3095:             from core import assoc
+ 3096:             return Reply(assoc.strength(m.group(1)), "python", "assoc")
+ 3097:         if lowq in ("что ты помнишь первое", "первое воспоминание",
+ 3098:                     "самое первое воспоминание"):
+ 3099:             from core import assoc
+ 3100:             return Reply(assoc.first_memory(), "python", "assoc")
+ 3101:         if lowq in ("о чём мы говорили", "о чем мы говорили",
+ 3102:                     "о чём мы говорили в последний раз"):
+ 3103:             from core import assoc
+ 3104:             return Reply(assoc.thread(), "python", "assoc")
+ 3105:         # ВРЕМЯ ЖИЗНИ (core/lifeclock.py, Ф134–Ф138)
+ 3106:         # «сколько прошло с X» — живёт у круга 2 (см. выше): хозяин
+ 3107:         # ветки сменился на lifeclock, дублировать здесь — плодить
+ 3108:         # мёртвый код (урок Ф119: ветка без маршрута — мёртвая ветка).
+ 3109:         m = re.match(r"^что\s+было\s+(.+?)\s+назад\s*[?.!…]*$",
+ 3110:                      t, re.IGNORECASE)
+ 3145:             from core import tastes
+ 3146:             return Reply(tastes.self_portrait(), "python", "tastes")
+ 3147:         # ЗАБОТА (core/care.py, Ф144–Ф148): «с возвращением» и ночь
+ 3148:         # живут ПЕРВОЙ СТРОКОЙ в handle(); здесь — слова по делу
+ 3149:         if lowq in ("пора отдохнуть", "предложи перерыв",
+ 3150:                     "я слишком долго работаю"):
+ 3151:             from core import care
+ 3152:             return Reply(care.rest_offer(), "python", "care")
+ 3153:         if lowq in ("когда мы в последний раз говорили",
+ 3154:                     "когда мы говорили в последний раз",
+ 3155:                     "когда мы виделись"):
+ 3156:             from core import care
+ 3157:             return Reply(care.last_talk(), "python", "care")
+ 3158:         if lowq in ("позаботься обо мне", "позаботься"):
+ 3159:             from core import care
+ 3160:             return Reply(care.about_creator(), "python", "care")
+ 3161:         # РОСТ И ЖЕЛАНИЯ (core/growth.py, Ф149–Ф153)
+ 3162:         if lowq in ("дневник роста", "вехи"):
+ 3355:                              + state)
+ 3356:         except Exception as e:
+ 3357:             _lesson("контекст-сбой", "состояние: %s: %s" % (type(e).__name__, e))
+ 3358:         # КРУГ66 «ЗАКОН ДОДЕЛКИ» — в ПОДВИЖНОМ ХВОСТЕ хода, не в статике:
+ 3359:         # ядро+доктрина уже занимают весь бюджет L0 (закон 4300; проба
+ 3360:         # круга 66: 4078 из 4078), и новый закон в статике ронял бы дом
+ 3361:         # ЧП контекста. Хвост едет каждому ходу — как уроки (К10) и
+ 3362:         # процедура (круг 37); место сразу за состоянием: диета хвоста
+ 3363:         # ест люксу с конца, закон умирает последним из подвижных.
+ 3364:         try:
+ 3365:             parts.append(FINISH_LAW)
+ 3366:         except Exception:
+ 3367:             pass
+ 3368:         # Ф218 «КЛАДОВАЯ» (круг 47): недосказанное — в файл, дом дочитывает
+ 3369:         # следующим ходом. СРАЗУ после состояния: часы — закон фактов,
+ 3370:         # дочитать — первое дело мозга после них; в голодном хвосте диета
+ 3371:         # режет кладовую последней из люксов (с конца: шрамы, RAG,
+ 3372:         # процедура, кладовая) — записям это не смертельно: не доехала —
+ 3373:         # остаётся непрочитанной до следующего рейса.
+ 3374:         _pantry = ""
+ 3375:         try:
+ 3376:             _pantry = kladovaya.unread_block()
+ 3377:             if _pantry:
+ 3378:                 parts.append(_pantry)
+ 3379:         except Exception as e:
+ 3380:             _lesson("контекст-сбой", "кладовая: %s: %s" % (type(e).__name__, e))
+ 3381:         # КРУГ 41 (№482) — ЭТАЖ 2 МАНИФЕСТА: каталог по родству слов
+ 3382:         # Создателя. Сразу после состояния и кладовой (дата — закон
+ 3383:         # фактов, дочитанное — первое дело) и ДО остальных люксов: это
+ 3384:         # тема самого хода — диета хвоста ест люксы с конца, каталог
+ 3385:         # умирает последним из подвижных.
+ 3386:         try:
+ 3387:             catalog = identity.catalog_block(user_text)
+ 3388:             if catalog:
+ 3389:                 parts.append(catalog)
+ 3390:         except Exception as e:
+ 3391:             _lesson("контекст-сбой", "каталог: %s: %s" % (type(e).__name__, e))
+ 3392:         # КРУГ 33 (аудит И., К10): правила уроков — в подвижном хвосте
+ 3393:         # (было в статичной системе и рвало KV-кэш при каждом уроке).
+ 3394:         # КРУГ 40 (№464): заповеди теперь ПОСЛЕДНИЕ и неприкосновенные —
+ 3395:         # сборка гарантирует им место (_fit_turn_context), а не надеется,
+ 3396:         # что бюджет хвоста свободен.
+ 3397:         try:
+ 3398:             _lessons = self._lessons_lines()
+ 3399:         except Exception as e:
+ 3400:             _lesson("контекст-сбой", "уроки: %s: %s" % (type(e).__name__, e))
+ 3401:             _lessons = []
+ 3402:         # КРУГ 37: ПРОЦЕДУРА ДО ДЕЙСТВИЯ — чек-лист Марфы
+ 3422:         # чистые сутки блок молчит (хвост дорог — урок диеты). Сенсор
+ 3423:         # в броне: упавший пульс не роняет ход
+ 3424:         try:
+ 3425:             scars = daypulse.scars_block()
+ 3426:             if scars:
+ 3427:                 parts.append(scars)
+ 3428:         except Exception as e:
+ 3429:             _lesson("контекст-сбой", "шрамы: %s: %s" % (type(e).__name__, e))
+ 3430:         # КРУГ 40 (№464): ЗАПОВЕДИ — последними и целиком. Прежде блок
+ 3431:         # стоял вторым, и brain.ask_json резал хвост с ГОЛОВЫ: толстое
+ 3432:         # состояние съедало ПЕРВЫЕ заповеди посреди строки — полузакон
+ 3433:         # опаснее отсутствия (закон L2), а «нерушимо» держалось на том,
+ 3434:         # что бюджет обычно свободен.
+ 3435:         constitution = ""
+ 3436:         if _lessons:
+ 3437:             constitution = ("ПРАВИЛА УРОКОВ ДОМА (живой журнал — держи "
+ 3438:                             "в виду):\n- " + "\n- ".join(_lessons))
+ 3447:                 _lesson("контекст-сбой", "кладовая-прочитано: %s: %s"
+ 3448:                         % (type(e).__name__, e))
+ 3449:         return fitted
+ 3450: 
+ 3451:     def _fit_turn_context(self, parts: list, constitution: str,
+ 3452:                           system_text: str = "") -> str:
+ 3453:         """Вписать хвост хода в потолок КОТЛА, не трогая заповеди.
+ 3454: 
+ 3455:         КРУГ 40 (№464): заповеди — целиком и последними; диета ест
+ 3456:         ЛЮКСЫ с конца — шрамы, затем RAG, затем процедура, затем
+ 3457:         каталог (круг 41), затем хвост состояния; последняя часть
+ 3458:         прежде чем упасть целиком ЖИРНЕЕТ ПО СТРОКАМ с конца (слабейшее
+ 3459:         воспоминание RAG и последний шаг уходят первыми — закон L3:
+ 3460:         режем целиком строку, не разрезаем смысл); конституция и первая
+ 3461:         строка состояния (дата — закон фактов) выживают всегда.
+ 3462: 
+ 3463:         КРУГ 41 (№481) — ПОТОЛОК ИЗ КОТЛА, не слепая база: котёл
+ 3464:         PROMPT_TAIL_POT_TOKENS минус ЖИВАЯ система; база
+ 3465:         TURN_CONTEXT_MAX_CHARS действует при системе у потолка, диета
+ 3466:         системы расширяет хвост до ABS. Потолок brain.ask_json —
+ 3467:         второй замок тем же законом.
+ 3993:         hours = int(round(mins / 60.0))
+ 3994:         if hours < 24:
+ 3995:             return ("час назад" if hours == 1 else
+ 3996:                     "%d ч назад" % hours)
+ 3997:         return str(ts_str)
+ 3998: 
+ 3999:     @staticmethod
+ 4000:     def _last_spoken() -> Optional[tuple]:
+ 4001:         """Последняя реплика Создателя ГОЛОСОМ: (текст, штамп) или None.
+ 4002:         Первые руки — сессия voice диалога (мост ушей пишет её с
+ 4003:         meta.voice=True; печатные ходы туда не попадают)."""
+ 4004:         try:
+ 4005:             from core.dialog import DialogStore
+ 4006:             store = DialogStore()
+ 4007:             for t in reversed(store.turns(config.VOICE_SESSION)):
+ 4008:                 if (isinstance(t, dict) and t.get("role") == "user"
+ 4009:                         and isinstance(t.get("meta"), dict)
+ 4023:                     "печатали. Скажите «Марфа, <просьба>» вслух: мост ушей "
+ 4024:                     "услышит, и я запомню")
+ 4025:         text, ts = got
+ 4026:         return "голосом (%s) вы сказали: «%s»" % (self._human_gap(ts), text)
+ 4027: 
+ 4028:     def _was_it_spoken_reply(self) -> str:
+ 4029:         """«я это говорил в микрофон?» — честный ответ об источнике
+ 4030:         ЭТОЙ фразы: ход знает, откуда пришёл (handle(voice=…) — мост
+ 4031:         ушей), данные знают, что было голосом."""
+ 4032:         if getattr(self, "_turn_voice", False):
+ 4033:             return ("да — я услышала эту фразу голосом, прямо сейчас: ""«%s»" % (getattr(self, "_turn_text", "") or "").strip())
+ 4034:         got = self._last_spoken()
+ 4035:         if not got:
+ 4036:             return ("нет — это вы напечатали в чат; голосом вы мне пока "
+ 4037:                     "ничего не говорили")
+ 4038:         text, ts = got
+ 4039:         return ("нет — это пришло из чата, печатью; голосом (%s) вы "
+ 4056:         канала «постучать первой», и мы не притворяемся; напоминание
+ 4057:         честно ждёт в чате). Упавший будильник не роняет чат.
+ 4058: 
+ 4059:         Ф45 (день-9): каждый ход — строка в счётчик энергии дома
+ 4060:         (рефлекс/мозг/память, секунды, токены); «энергия дома» собирает
+ 4061:         день в цифрах. Счётчик — топливо статистики, не орган дыхания:
+ 4062:         упал — дом живёт дальше.
+ 4063: 
+ 4064:         РАУНД 4 №12: последняя броня дома. Диспетчер обвешан бронёй
+ 4065:         построчно, но ANY-крах самого _dispatch (или organ'а вне брони)
+ 4066:         долетал до панели 500-й — Создатель видел трассировку вместо
+ 4067:         ответа. Теперь честный сбой словами + урок архитектору.
+ 4068:         """
+ 4069:         # >>> самостройка: стоп/старт-слово (круг 57)
+ 4070:         try:
+ 4071:             from core import selfbuild as _sb
+ 4072:             if _sb.is_stop_command(user_text):
+ 4083:         self._turn_voice = bool(voice)
+ 4084:         # КРУГ64 «ДОКУМЕНТ ЦЕЛИКОМ»: длинная реплика (протокол, статья)
+ 4085:         # сохраняется домом в data/inbox/ ДО калитки и рефлексов: закон
+ 4086:         # контекста больше не режет её молча — мозг получает путь,
+ 4087:         # размер и честную справку. Слова Создателя — душа: файл
+ 4088:         # атомарный, полный, навсегда.
+ 4089:         user_text = self._turn_document_fit(user_text)
+ 4090:         self._turn_text = str(user_text or "")
+ 4091:         # КРУГ 58 (достройка): модульная память последнего хода —
+ 4092:         # панель и тесты-оракулы читают, на что отвечал дом
+ 4093:         globals()["LAST"] = {"reply_to": reply_to,
+ 4094:                              "текст": self._turn_text}
+ 4095:         try:
+ 4096:             reply = self._dispatch(user_text, reply_to, history)
+ 4097:         except Exception as e:
+ 4098:             _lesson("диспетчер-упал", "%s: %s" % (type(e).__name__, e))
+ 4099:             reply = Reply("дом споткнулся на этом ходу: %s: %s — это сбой, "
+ 4309:         except Exception as e:
+ 4310:             # Раунд 3, №10: прочий крах контекста (сенсор, RAG, клиент) —
+ 4311:             # не крах хода и не «мозг недоступен». Едем на статичном ядре.
+ 4312:             #
+ 4313:             # РАУНД 4 №11: запасной вызов стоял ВНЕ брони. Если падал
+ 4314:             # именно identity.manifest_slim() внутри ядра — второй вызов
+ 4315:             # падал так же, уже без защиты → 500 панели. «Ядро упасть не
+ 4316:             # может» — предположение, а не гарантия. Теперь две ступени
+ 4317:             # отката, обе под бронёй; последний рубеж — текст в коде.
+ 4318:             _lesson("контекст-сбой", "%s: %s" % (type(e).__name__, e))
+ 4319:             try:
+ 4320:                 system_extra = self._static_core()
+ 4321:             except Exception as e2:
+ 4322:                 _lesson("контекст-сбой", "ядро: %s: %s"
+ 4323:                         % (type(e2).__name__, e2))
+ 4324:                 system_extra = IDENTITY + "\n\n" + SPEED_LAW + "\n\n" + TONE_LAW
+ 4325:         # Ф77: состояние и RAG — подвижный хвост хода (в системе им не
+ 4331:             turn_context = self._turn_context(user_text,
+ 4332:                                                system_text=system_extra)
+ 4333:         except Exception as e:
+ 4334:             _lesson("контекст-сбой", "хвост хода: %s: %s" % (type(e).__name__, e))
+ 4335:         progress.stage("мозг думает — кратко и по делу, ответ напечатается живьём…")
+ 4336:         # МОЗГ v3 «АНТИ-ЭХО»: пустой ответ и дословный повтор прошлого
+ 4337:         # переспрашиваются ОДИН раз с уколом; эхо и после укола — честное
+ 4338:         # признание, а не выдача повтора за ответ (урок живого лога 23.11).
+ 4339:         # РАУНД 4 №15: сверяем с ДВУМЯ последними ответами — цикл A→B→A
+ 4340:         # проходил насквозь, потому что сверка видела только B.
+ 4341:         # Ф164 (круг 26): окно ТРИ (цикл A→B→C→A из живого лога дня-15 —
+ 4342:         # между «У меня нет инструмента…» дважды стояли «почини что?»)
+ 4343:         # и в том же окне — ПОПУГАЙ ШАБЛОНОВ: шпаргалка дома, скопированная
+ 4344:         # мозгом из контекста, не ответ Создателю и не эхо себя — свой
+ 4345:         # укол и своё честное признание.
+ 4346:         recent_answers = _assistant_texts(history, 3)
+ 4347:         decision = None
+ 4558:         if ptok:
+ 4559:             meta["ptok"] = ptok
+ 4560:         # Раунд 3, №9 лечится честностью дважды: пустой ответ после
+ 4561:         # ретрая — честный сбой с путём лечения («хвост brain пустой
+ 4562:         # ответ»), эхо после укола — признание («Я зациклилась»),
+ 4563:         # которому Создатель сам учил в живом разговоре 23.11
+ 4564:         if not ans.strip():
+ 4565:             # Ф81 (день-12): сбой несёт УЛИКУ — что мозг прислал в
+ 4566:             # последней попытке. «Скажи хвост brain» — это путь
+ 4567:             # лечения, но правда уже здесь: Создатель видит причину
+ 4568:             # (null? пустые кавычки? чужой ключ?) не отходя от чата
+ 4569:             raw_ev = (getattr(self.brain, "last_raw", "") or "").strip()
+ 4570:             ev = (" Вот что мозг прислал в последней попытке: "
+ 4571:                   + raw_ev[:160]) if raw_ev else""
+ 4572:             return Reply("мозг вернулся с пустым ответом дважды — это сбой, "
+ 4573:                          "а не пауза. Скажи «хвост brain пустой ответ» — "
+ 4574:                          "покажу лог, или повтори ход." + ev, "brain", None,
+ 4575:                          meta=meta or None)
+ 4576:         if _parroted_template(ans):
+ 4577:             # Ф164: шпаргалка дома — не ответ. Честное признание + путь
+ 4578:             # лечения; кэш ответов её не помнит (повторять подсказку
+ 4762:             return результат
+ 4763: 
+ 4764:         return _g73_обёртка_стр
+ 4765: 
+ 4766:     def _g73_переформулируй(об, аргументы, именованные, ответ):
+ 4767:         # один переспрос: та же функция с просьбой переформулировать
+ 4768:         if len(ответ) > 12000:
+ 4769:             return None
+ 4770:         просьба = ("Переформулируй последний ответ на русском, сохранив "
+ 4771:                    "имена инструментов. Последний ответ:\n<<<\n%s\n>>>"
+ 4772:                    % ответ)
+ 4773:         список_арг = list(аргументы)
+ 4774:         заменено = False
+ 4775:         for i in range(len(список_арг)):
+ 4776:             if isinstance(список_арг[i], str):
+ 4777:                 список_арг[i] = просьба
+ 4778:                 заменено = True
+ 4779:                 break
+========================================================================
+agent.py :: прочие жадные рефлексы  (поиск: when, dayroll, holidays, worldtime, lifeclock)
+  114: from evolution import procedure                   # процедура до действия: чек-лист Марфы читает дом перед действием (круг 37)
+  115: from core import notes, shopping, worklog, expenses, habits  # круг 1: быт (Ф11-Ф15)
+  116: from core import birthdays, when                  # круг 2: календарь (Ф16-Ф19)
+  117: from core import password, numeral, units         # круг 3: слова (Ф22-Ф25)
+  118: # РАУНД 4 №1-2: chance и reminders — В ШАПКЕ, как остальные органы.
+  124: # Два рефлекса были мертвы с рождения; в журнале — «быстрая-упала».
+  125: from core import chance, reminders                # круг 3: жребий (Ф20-Ф21) + будильник (Ф10)
+  126: from core import holidays, worldtime, stretch, pomodoro  # круг 4: время и здоровье (Ф26-Ф30)
+  127: from core import talkstats, echo_search, dayroll, weekroll, moodlog  # круг 5: разговор (Ф31-Ф35)
+  128: from core import agenda, filefind, legacy, shelf, weight  # круг 6: дом и его тело (Ф36-Ф40)
+  129: from core import answercache, promptweight, brainhealth, energy  # круг 7: скорость (Ф41, Ф43-Ф45, день-9)
+ 1599:         m = re.match(r"^сколько\s+(?:дней\s+)?до\s+(.+)$", lowq)
+ 1600:         if m:
+ 1601:             return Reply(when.until(m.group(1).strip()), "python", "when")
+ 1602:         m = re.match(r"^сколько\s+(?:дней\s+)?прошло\s+(?:с|со)\s+(.+)$", lowq)
+ 1603:         if m:
+ 1604:             # КРУГ 24, Ф134 «ВРЕМЯ ЖИЗНИ»: время — чувство. Календарь
+ 1605:             # круга 2 считал дни числом; lifeclock говорит по-человечески
+ 1606:             # («сутки», «две недели») и помнит возраст СОБЫТИЙ из памяти.
+ 1607:             # Праздники («с нового года») lifeclock честно делегирует
+ 1608:             # соседу when — круг 2 жив; закон «точное над жадным» тоже:
+ 1609:             # ветка стоит на месте круга 2, хозяин заменился (как
+ 1610:             # «вес промпта» над regex-генералом, день-13).
+ 1611:             from core import lifeclock
+ 1612:             return Reply(lifeclock.since(m.group(1).strip()),
+ 1613:                          "python", "lifeclock")
+ 1614:         m = re.match(r"^какой\s+день\s+недели\s+(.+)$", lowq)
+ 1615:         if m:
+ 1616:             return Reply(when.weekday(m.group(1).strip()), "python", "when")
+ 1617:         # Ф20-Ф25 «Случай и слова» — круг 3 (23.11): жребий шире,
+ 1618:         # пароль, пропись, транслит, конвертер величин; мозг молчит
+ 1678:         # время в городе, круговые напоминания, разминка, помидор
+ 1679:         if lowq in ("праздники", "какие праздники"):
+ 1680:             return Reply(holidays.render_year(), "python", "holidays")
+ 1681:         if lowq in ("сегодня праздник", "какой сегодня праздник"):
+ 1682:             return Reply(holidays.today_check(), "python", "holidays")
+ 1683:         if lowq in ("ближайший праздник", "какой ближайший праздник"):
+ 1684:             return Reply(holidays.nearest(), "python", "holidays")
+ 1685:         m = re.match(r"^(?:время|который час)\s+в\s+([а-яё\- ]+?)\??$", lowq)
+ 1686:         if m:
+ 1687:             return Reply(worldtime.time_in(m.group(1).strip()),
+ 1688:                          "python", "worldtime")
+ 1689:         # РАУНД 4 №1: ветка была МЕРТВА — reminders не импортирован в этом
+ 1690:         # пути (UnboundLocalError → броня → мозг). Теперь модуль в шапке.
+ 1727:                          "python", "echo_search")
+ 1728:         if lowq in ("как прошел день", "как прошёл день"):
+ 1729:             return Reply(dayroll.render(), "python", "dayroll")
+ 1730:         if lowq in ("итог недели", "итоги недели", "как прошла неделя"):
+ 1731:             return Reply(weekroll.render(), "python", "weekroll")
+ 1948:             # КРУГ 24, Ф135/Ф127: «что было <сколько> назад» и «что было
+ 1949:             # впервые» — не даты дневника: это взгляд назад по памяти
+ 1950:             # (lifeclock) и первые разы дома (curiosity), обе ветки ниже.
+ 1951:             # Дневник дня пропускает их дальше — закон «точное над
+ 1952:             # жадным»: жадный генерал не съедает чужую точную команду.
+ 3103:             from core import assoc
+ 3104:             return Reply(assoc.thread(), "python", "assoc")
+ 3105:         # ВРЕМЯ ЖИЗНИ (core/lifeclock.py, Ф134–Ф138)
+ 3106:         # «сколько прошло с X» — живёт у круга 2 (см. выше): хозяин
+ 3107:         # ветки сменился на lifeclock, дублировать здесь — плодить
+ 3108:         # мёртвый код (урок Ф119: ветка без маршрута — мёртвая ветка).
+ 3109:         m = re.match(r"^что\s+было\s+(.+?)\s+назад\s*[?.!…]*$",
+ 3110:                      t, re.IGNORECASE)
+ 3111:         if m:
+ 3112:             from core import lifeclock
+ 3113:             return Reply(lifeclock.back(m.group(1)), "python", "lifeclock")
+ 3114:         if lowq in ("наши ритмы", "когда мы чаще всего разговариваем",
+ 3115:                     "наши часы"):
+ 3116:             from core import lifeclock
+ 3117:             return Reply(lifeclock.ritms(), "python", "lifeclock")
+ 3118:         if lowq in ("чего ты ждёшь", "чего ждёшь"):
+ 3119:             from core import lifeclock
+ 3120:             return Reply(lifeclock.anticipation(), "python", "lifeclock")
+ 3121:         m = re.match(r"^когда\s+мы\s+говорили\s+(?:про|о)\s+(.+?)"
+ 3122:                      r"\s*[?.!…]*$", t, re.IGNORECASE)
+ 3123:         if m:
+ 3124:             from core import lifeclock
+ 3125:             return Reply(lifeclock.when_about(m.group(1)),
+ 3126:                          "python", "lifeclock")
+ 3127:         # ВКУСЫ И МНЕНИЕ (core/tastes.py, Ф139–Ф143)
+ 3128:         if lowq in ("что ты любишь", "что любит марфа", "твои вкусы"):
+
+### ФАЙЛ web/app.py, всего строк: 1502
+========================================================================
+app.py :: repeat_guard / history_texts  (поиск: history_texts, repeat_guard, check_repeat, fallback)
+    1: # -*- coding: utf-8 -*-
+    2: """web/app.py — ПАНЕЛЬ ДОМА.
+    3: Мёрж 08.12.2026: бэкап 18.11 (стремление, вопросы, дневник, журнал)
+    4:               + Память v2 (context_memory)
+    5:               + Самодиагностика v2 (repeat_guard) + R4
+    6:               + Обработка прикреплённых файлов.
+    7: """
+    8: from __future__ import annotations
+    9: 
+   10: import queue as _queue
+   11: import threading
+   12: from pathlib import Path
+   13: import datetime as dt
+   22: _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+   23: 
+   24: from flask import Flask, Response, jsonify, request, stream_with_context
+   25: import sys as _sys
+   26: from core import config, progress
+   27: from core.agent import Agent
+   28: from core.brain import BrainClient
+   29: from core.context_memory import load_context, save_context
+   30: from core.repeat_guard import check_repeat, repeat_reply
+   31: from core.dialog import DialogStore, _safe_session
+   32: from core.questions import QuestionBank
+   33: from safety.log_audit import audit
+   34: from sensors.monitor import RAMMonitor
+   35: from web.markdown_render import to_safe_html
+   36: 
+   37: app = Flask(__name__)
+   38: # Порт старт-проверки — переменной среды CODER_SMOKE_PORT_ENV, без неё —
+  307:     except Exception as e:
+  308:         return f"\n[ФАЙЛ {file_name}]: ошибка приёма — {e}\n"
+  309: 
+  310: 
+  311: def _complete_turn(session: str, text: str, reply, secs: float, reply_to=None) -> dict:
+  312:     meta = _turn_meta(reply, secs)
+  313: 
+  314:     # --- SAMODIAGNOSTIKA: проверка повтора ---
+  315:     history_texts = [
+  316:         t["text"] for t in DIALOGS.turns(session)
+  317:         if t["role"] == "assistant"
+  318:         and not str(t.get("text", "")).startswith("мозг недоступен:")
+  319:         and not str(t.get("text", "")).startswith("промпт не влез")
+  320:         and not str(t.get("text", "")).startswith("дом споткнулся")
+  321:         and not str(t.get("text", "")).startswith("не разобрала дату")
+  322:     ][-5:]
+  323:     if getattr(reply, "source", "") != "fallback":
+  324:         repeat_check = check_repeat(session, reply.text, history_texts)
+  325:     else:
+  326:         repeat_check = {"is_repeat": False}
+  327:     if repeat_check["is_repeat"]:
+  328:         # КРУГ59: повтор — не отмахнуться, а взять в работу (органы живы?)
+  329:         _k59_new = None
+  330:         try:
+  331:             from core import tasks as _k59_tasks
+  332:             _k59_new = _k59_tasks.on_repeat(reply.text)
+  333:         except Exception:
+  334:             _k59_new = None
+  335:         reply.text = _k59_new or repeat_reply()
+  336:         reply.source = "repeat_guard"
+  337:     # -----------------------------------------
+  338: 
+  339:     # КРУГ 58 (ТЗ «Живой диалог»): родитель хода + номера — «Ответить»
+  340:     u_meta = {"родитель": int(reply_to)} if reply_to is not None else None
+  341:     u_turn = DIALOGS.append(session, "user", text, meta=u_meta)
+  342:     a_turn = DIALOGS.append(session, "assistant", reply.text, meta=meta)
+  343: 
+  344:     # --- ПАМЯТЬ ДОМА ---
+ 1489:     try:
+ 1490:         from evolution import lessons as _lessons
+ 1491:         _lessons.ensure_file()
+ 1492:     except Exception:
+ 1493:         pass
+ 1494:     print(f"Панель Марфы стартует на порту {PORT_WEB}")
+ 1495:     print(f"   Мозг: {config.BRAIN_URL}")
+ 1496:     print(f"   Память: data/context/ (модуль v2)")
+ 1497:     print(f"   Самодиагностика: core/repeat_guard.py (v2)")
+ 1498:     print(f"   Файлы: data/uploads/ (макс. 2 МБ)")
+ 1499:     if __name__ == "__main__":
+ 1500:         os.environ.pop("FLASK_RUN_FROM_CLI", None)
+ 1501:         os.environ.pop("FLASK_APP", None)
+ 1502:         app.run(host="127.0.0.1", port=PORT_WEB, debug=False)
+========================================================================
+app.py :: def _complete_turn  (строки 306-391 из 1502)
+  306:             return f"\n[ФАЙЛ {file_name}]: бинарный, {len(raw)} байт. Сохранён, но я не умею смотреть такие файлы.\n"
+  307:     except Exception as e:
+  308:         return f"\n[ФАЙЛ {file_name}]: ошибка приёма — {e}\n"
+  309: 
+  310: 
+  311: def _complete_turn(session: str, text: str, reply, secs: float, reply_to=None) -> dict:
+  312:     meta = _turn_meta(reply, secs)
+  313: 
+  314:     # --- SAMODIAGNOSTIKA: проверка повтора ---
+  315:     history_texts = [
+  316:         t["text"] for t in DIALOGS.turns(session)
+  317:         if t["role"] == "assistant"
+  318:         and not str(t.get("text", "")).startswith("мозг недоступен:")
+  319:         and not str(t.get("text", "")).startswith("промпт не влез")
+  320:         and not str(t.get("text", "")).startswith("дом споткнулся")
+  321:         and not str(t.get("text", "")).startswith("не разобрала дату")
+  322:     ][-5:]
+  323:     if getattr(reply, "source", "") != "fallback":
+  324:         repeat_check = check_repeat(session, reply.text, history_texts)
+  325:     else:
+  326:         repeat_check = {"is_repeat": False}
+  327:     if repeat_check["is_repeat"]:
+  328:         # КРУГ59: повтор — не отмахнуться, а взять в работу (органы живы?)
+  329:         _k59_new = None
+  330:         try:
+  331:             from core import tasks as _k59_tasks
+  332:             _k59_new = _k59_tasks.on_repeat(reply.text)
+  333:         except Exception:
+  334:             _k59_new = None
+  335:         reply.text = _k59_new or repeat_reply()
+  336:         reply.source = "repeat_guard"
+  337:     # -----------------------------------------
+  338: 
+  339:     # КРУГ 58 (ТЗ «Живой диалог»): родитель хода + номера — «Ответить»
+  340:     u_meta = {"родитель": int(reply_to)} if reply_to is not None else None
+  341:     u_turn = DIALOGS.append(session, "user", text, meta=u_meta)
+  342:     a_turn = DIALOGS.append(session, "assistant", reply.text, meta=meta)
+  343: 
+  344:     # --- ПАМЯТЬ ДОМА ---
+  345:     try:
+  346:         ctx = load_context(session)
+  347:         old_summary = ctx.get("summary", "")
+  348:         new_summary = f"{old_summary}\n> {text} -> {reply.text}".strip()
+  349:         if len(new_summary) > 2000:
+  350:             new_summary = new_summary[-2000:]
+  351:         save_context(session, new_summary, ctx.get("turns_count", 0) + 1)
+  352:     except Exception:
+  353:         pass
+  354:     # -------------------
+  355: 
+  356:     try:
+  357:         from core import voice as _voice_mod
+  358:         if _voice_mod.out_enabled():
+  359:             _voice_mod.speak_async(reply.text)
+  360:     except Exception:
+  361:         pass
+  362: 
+  363:     tok = meta.get("tok")
+  364:     ptok = meta.get("ptok")
+  365:     return {"reply": reply.text, "html": to_safe_html(reply.text),
+  366:             "session": session, "secs": secs,
+  367:             "source": reply.source, "tok": tok, "ptok": ptok,
+  368:             "source_label": progress.source_label(reply.source),
+  369:             "номер_вопроса": u_turn.get("номер") if isinstance(u_turn, dict) else None,
+  370:             "номер_ответа": a_turn.get("номер") if isinstance(a_turn, dict) else None,
+  371:             "родитель": reply_to}
+  372: 
+  373: 
+  374: 
+  375: 
+  376: def _k68_accountant(history):
+  377:     """БУХГАЛТЕР КОНТЕКСТА (круг 68): режет историю до бюджета, жирные ходы обрезает."""
+  378:     try:
+  379:         лимит = 2400
+  380:         жирный = 1500
+  381: 
+  382:         def _дл(м):
+  383:             return len(str(м.get("content", ""))) if isinstance(м, dict) else 0
+  384: 
+  385:         syst = []
+  386:         ходы = []
+  387:         for м in history:
+  388:             if not isinstance(м, dict) or м.get("role") == "system":
+  389:                 syst.append(м)
+  390:             else:
+  391:                 c = str(м.get("content", ""))
+
+### data/selfbuild_queue.json
+[
+ {
+  "id": 1,
+  "ts": "2026-12-24 09:25:14",
+  "находка": "страж поймал повторов сегодня: 23",
+  "статус": "открыто"
+ },
+ {
+  "id": 2,
+  "ts": "2026-12-24 09:25:14",
+  "находка": "страж перегружен: 23 срабатываний за день — проверить, не душит ли разговор",
+  "статус": "открыто"
+ },
+ {
+  "id": 3,
+  "ts": "2026-12-24 10:42:16",
+  "находка": "толстый файл: chroma\\chroma.sqlite3 (17.3 МБ)",
+  "статус": "открыто"
+ },
+ {
+  "id": 4,
+  "ts": "2026-12-26 01:26:20",
+  "находка": "страж поймал повторов сегодня: 3",
+  "статус": "открыто"
+ },
+ {
+  "id": 5,
+  "ts": "2026-12-27 21:16:59",
+  "находка": "страж поймал повторов сегодня: 2",
+  "статус": "открыто"
+ },
+ {
+  "id": 6,
+  "ts": "2026-12-28 07:08:13",
+  "находка": "страж поймал повторов сегодня: 9",
+  "статус": "открыто"
+ }
+]
+
+### logs/selfbuild.jsonl — последние 8 строк (repr: видны битые байты)
+b'{"ts": "2026-12-28 09:21:44", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:21:44", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:21:52", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:21:52", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:25:21", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:25:21", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x83\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xa3\xd1\x82\xd1\x80\xd0\xb5\xd0\xbd\xd0\xbd\xd0\xb8\xd0\xb9 \xd0\xb0\xd1\x83\xd0\xb4\xd0\xb8\xd1\x82 \xd0\xb4\xd0\xbe\xd0\xbc\xd0\xb0: \xd0\xbe\xd1\x80\xd0\xb3\xd0\xb0\xd0\xbd\xd0\xbe\xd0\xb2 \xd0\xbf\xd1\x80\xd0\xbe\xd0\xb2\xd0\xb5\xd1\x80\xd0\xb8\xd0\xbb'
+b'{"ts": "2026-12-28 09:40:51", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd1\x80\xd0\xb0\xd0\xb1\xd0\xbe\xd1\x82\xd0\xb0", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "\xd1\x81\xd1\x82\xd1\x80\xd0\xb0\xd0\xb6-\xd1\x82\xd0\xb5\xd0\xbb\xd0\xb5\xd0\xbc\xd0\xb5\xd1\x82\xd1\x80\xd0\xb8\xd1\x8f", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd1\x81\xd1\x82\xd1\x80\xd0\xb0\xd0\xb6 \xd0\xbf\xd0\xbe\xd0\xb9\xd0\xbc\xd0\xb0\xd0\xbb \xd0\xbf\xd0\xbe\xd0\xb2\xd1\x82\xd0\xbe\xd1\x80\xd0\xbe\xd0\xb2 \xd1\x81\xd0\xb5\xd0\xb3\xd0\xbe\xd0\xb4\xd0\xbd\xd1\x8f: 9", "\xd1\x80\xd0\xb5\xd0\xb7\xd1\x83\xd0\xbb'
+b'{"ts": "2026-12-28 09:40:51", "\xd1\x81\xd0\xbe\xd0\xb1\xd1\x8b\xd1\x82\xd0\xb8\xd0\xb5": "\xd1\x81\xd0\xb0\xd0\xbc\xd0\xbe\xd0\xbf\xd1\x80\xd0\xb0\xd0\xb2\xd0\xba\xd0\xb0", "\xd1\x86\xd0\xb5\xd0\xbb\xd1\x8c": "", "\xd0\xb4\xd0\xb5\xd1\x82\xd0\xb0\xd0\xbb\xd1\x8c": "\xd0\xbe\xd1\x87\xd0\xb5\xd1\x80\xd0\xb5\xd0\xb4\xd1\x8c \xd0\xb4\xd0\xb5\xd0\xbb \xd0\xbf\xd1\x83\xd1\x81\xd1\x82\xd0\xb0", "\xd1\x80\xd0\xb5\xd0\xb7\xd1\x83\xd0\xbb\xd1\x8c\xd1\x82\xd0\xb0\xd1\x82": "\xd0\xb4\xd0\xb5\xd0\xbb \xd0\xbd\xd0\xb5\xd1\x82"}'
+
+### ФАЙЛ tests/test_coder_freedom.py, всего строк: 452
+========================================================================
+test_coder_freedom.py :: фикстура и падавший тест  (поиск: _raw_patch_dir, happy_path, sha256, write_bytes, as_posix, voice)
+   26: 
+   27: import pytest
+   28: 
+   29: sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+   30: 
+   31: from core import agent, config, repair  # noqa: E402
+   32: 
+   33: TZ = "орган живого голоса: say(text) — строка для панели, без файлов"
+   34: GOOD_MODULE = '"""core/voice.py — пробный орган."""\n\n\ndef say(text):\n    return text\n'
+   35: 
+   36: 
+   37: @pytest.fixture
+   38: def home(tmp_path, monkeypatch):
+   39:     """Изолированный дом: ремонт не трогает файлы станции, слуга на посту."""
+   40:     monkeypatch.setattr(config, "HOME_DIR", tmp_path)
+   41:     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+   42:     monkeypatch.setattr(config, "LOGS_DIR", tmp_path / "logs")
+   55: 
+   56: 
+   57: def _coder_answer(monkeypatch, code):
+   58:     monkeypatch.setattr(repair, "_ask_coder",
+   59:                         lambda prompt, max_tokens=None:
+   60:                         "```python\n" + code + "```")
+   61: 
+   62: 
+   63: def _raw_patch_dir(n, target, code, req="смена значения"):
+   64:     """Песочница вручную (как audit-3): патч N с честной подписью."""
+   65:     d = config.PATCHES_DIR / ("%04d" % n)
+   66:     d.mkdir(parents=True, exist_ok=True)
+   67:     (d / target.name).write_bytes(code.encode("utf-8"))
+   68:     meta = {
+   69:         "target": str(target), "file_name": target.name,
+   70:         "requirement": req, "applied": False,
+   71:         "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest()}
+   72:     (d / "meta.json").write_bytes(json.dumps(meta, ensure_ascii=False).encode("utf-8"))
+   73:     return d
+   74: 
+   75: 
+   76: # ---------- закон указа: константы и снятие config.py с неприкосновенных
+   77: 
+   78: def test_config_freedom_law():
+   79:     r"""Три свободы — числами закона: 150 строк новому модулю, 20 символов
+   80:     чёткости ТЗ, 10 секунд старт-проверки, порт — переменной среды.
+   86:     assert "core/config.py" not in repair.REPAIR_IMMUTABLE
+   87:     for still in ("safety/", "core/repair.py", "core/hands.py",
+   88:                   "core/creator_gate.py", "tests/"):
+   89:         assert still in repair.REPAIR_IMMUTABLE, still
+   90: 
+   91: 
+   92: # ---------- свобода 1: НОВЫЕ МОДУЛИ (create_module) ----------
+   93: 
+   94: def test_create_module_happy_path(home, monkeypatch):
+   95:     r"""ТЗ → кодер → страж → песочница. py_compile — ПОСЛЕ создания,
+   96:     файлом в песочнице (буквально указ); копия создания = бэкап нового
+   97:     модуля; дом не тронут до «примени патч»."""
+   98:     seen, compiled = [], []
+   99: 
+  100:     def fake_ask(prompt, max_tokens=None):
+  101:         seen.append(prompt)
+  102:         return "```python\n" + GOOD_MODULE + "```"
+  103: 
+  104:     monkeypatch.setattr(repair, "_ask_coder", fake_ask)
+  105:     monkeypatch.setattr(repair, "_py_compile",
+  106:                         lambda path: (compiled.append(path), (True, "OK"))[1])
+  107:     out = repair.create_module("core/voice.py", TZ)
+  108:     assert "модуль написан" in out, out
+  109:     assert "строк из 150" in out
+  110:     assert "Синтаксис: OK (py_compile)" in out
+  111:     assert "Резервная копия создания" in out
+  112:     assert "ГОТОВ" in out and "примени патч 0001" in out
+  113:     d = home / "data" / "patches" / "0001"
+  114:     assert (d / "voice.py").read_text(encoding="utf-8") == GOOD_MODULE
+  115:     meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+  116:     assert meta["new_file"] is True and meta["new_module"] is True
+  117:     assert meta["mode"] == "new" and meta["requirement"] == TZ
+  118:     # py_compile — ровно один раз, и это файл песочницы (после создания)
+  119:     assert compiled == [d / "voice.py"]
+  120:     # кодер видел путь и ТЗ
+  121:     assert ("core/voice.py" in seen[0] or "core\\voice.py" in seen[0]) and TZ in seen[0]
+  122:     # главный закон: цель не тронута — патч ждёт в песочнице
+  123:     assert not (home / "core" / "voice.py").exists()
+  124: 
+  125: 
+  126: def test_create_module_line_boundary(home, monkeypatch):
+  127:     r"""150 строк — можно ровно; 151 — честный отказ: потолок новых
+  128:     модулей держит границу, больший орган — работа Архитектора."""
+  129:     exact = "\n".join("X_%d = %d" % (i, i) for i in range(150)) + "\n"
+  130:     _coder_answer(monkeypatch, exact)
+  131:     out = repair.create_module("core/voice.py", TZ)
+  132:     assert "модуль написан: 150 строк из 150" in out, out
+  133:     big = "\n".join("X_%d = %d" % (i, i) for i in range(151)) + "\n"
+  134:     _coder_answer(monkeypatch, big)
+  135:     out2 = repair.create_module("core/second.py", TZ)
+  136:     assert "потолок новых модулей 150" in out2
+  137:     assert "151" in out2
+  138:     assert not (home / "core" / "second.py").exists()
+  139: 
+  140: 
+  141: def test_create_module_vague_tz_refused(home):
+  142:     r"""«Чёткое ТЗ» — не заглушка: короче CODER_TZ_MIN_CHARS — честный
+  143:     отказ, кодер не пишет по двум словам."""
+  144:     out = repair.create_module("core/voice.py", "сделай голос")
+  145:     assert "ТЗ нечёткое" in out and "не пишет" not in out
+  146:     assert not (home / "core" / "voice.py").exists()
+  147: 
+  148: 
+  149: def test_create_module_empty_hint(home):
+  150:     out = repair.create_module("", "")
+  151:     assert "создать какой модуль?" in out and "Формат" in out
+  152: 
+  153: 
+  154: def test_create_module_existing_file_is_repair(home):
+  155:     r"""Файл уже есть — это правка, не создание: совет исполнимый,
+  156:     «почини core/voice.py: …» (Ф184 — совет дома тоже команда)."""
+  157:     target = home / "core" / "voice.py"
+  158:     target.parent.mkdir(parents=True, exist_ok=True)
+  159:     target.write_text("X = 1\n", encoding="utf-8")
+  160:     out = repair.create_module("core/voice.py", TZ)
+  161:     assert "уже есть" in out and "почини core/voice.py" in out
+  162:     assert target.read_text(encoding="utf-8") == "X = 1\n"
+  163: 
+  164: 
+  165: def test_create_module_non_py_refused(home):
+  166:     out = repair.create_module("core/voice.txt", TZ)
+  167:     assert ".py-файл" in out and "voice.txt" in out
+  168: 
+  169: 
+  170: def test_create_module_immutable_refused(home):
+  171:     r"""Ядро дома — не место рождения новых модулей: тесты и страж
+  172:     остаются за Архитектором (К11)."""
+  173:     out = repair.create_module("tests/voice.py", TZ)
+  174:     assert "ядро дома" in out
+  175:     out2 = repair.create_module("safety/voice.py", TZ)
+  176:     assert "ядро дома" in out2
+  177: 
+  178: 
+  179: def test_create_module_broken_code_rejected(home, monkeypatch):
+  180:     _coder_answer(monkeypatch, "def broken(:\n")
+  181:     out = repair.create_module("core/voice.py", TZ)
+  182:     assert "забракован" in out
+  183:     assert not (home / "data" / "patches").exists() or not any(
+  184:         (home / "data" / "patches").iterdir())
+  185: 
+  186: 
+  187: def test_create_module_apply_and_rollback(home, monkeypatch):
+  188:     r"""Рождение модуля — той же бронёй: старт-проверка в отчёте
+  189:     применения, честный бэкап нового файла, откат убирает файл
+  190:     (дом как до рождения — С5)."""
+  191:     _coder_answer(monkeypatch, GOOD_MODULE)
+  192:     repair.create_module("core/voice.py", TZ)
+  193:     out = repair.apply_patch(1)
+  194:     assert "ПРИМЕНЁН" in out, out
+  195:     assert "Старт web\\app.py:" in out          # свобода 2 живёт в отчёте
+  196:     assert "не нужна — файл новый" in out
+  197:     assert (home / "core" / "voice.py").read_text(encoding="utf-8") \
+  198:         == GOOD_MODULE
+  199:     out2 = repair.rollback_patch(1)
+  200:     assert "убран" in out2
+  201:     assert not (home / "core" / "voice.py").exists()
+  202: 
+  203: 
+  204: # ---------- свобода 2: СТАРТ-ПРОВЕРКА (python web\app.py, 10 c) ----------
+  205: 
+  206: class _FakeProc:
+  207:     """Фальшивый процесс старт-проверки: rc=None — жив, иначе — упал."""
+  208: 
+  209:     def __init__(self, rc=None, out=""):
+  236: 
+  237: def test_startup_check_red_dies(home, monkeypatch):
+  238:     r"""Панель упала на старте — красный с хвостом вывода: Создатель видит
+  239:     ПРИЧИНУ (импорт, исключение), не «что-то не так»."""
+  240:     _with_web_dir(home)
+  241:     monkeypatch.setattr(repair, "_spawn_web_smoke",
+  242:                         lambda port: _FakeProc(rc=1, out=(
+  243:                             "Traceback (most recent call last):\n"
+  244:                             "ImportError: сломан импорт core/voice.py\n")))
+  245:     monkeypatch.setattr(repair, "_kill_tree", lambda p: None)
+  246:     ok, msg = repair._startup_check()
+  247:     assert not ok
+  248:     assert "умер на старте (код 1" in msg
+  249:     assert "ImportError" in msg                 # хвост — в отчёте
+  250: 
+  251: 
+  252: def test_startup_check_skips_without_web(home):
+  315: 
+  316: 
+  317: def test_self_apply_red_startup_rolls_back(home, monkeypatch):
+  318:     r"""Зеркало для себя: самовнедрение с красным стартом — тот же
+  319:     автоОткат (броня одна для всех, Ф75)."""
+  320:     target = home / "core" / "some_mod.py"
+  321:     target.parent.mkdir(parents=True, exist_ok=True)
+  322:     target.write_text("X = 1\n", encoding="utf-8")
+  323:     _raw_patch_dir(1, target, "X = 2\n", req="смена значения")
+  324:     repair.allow_self_write()
+  325:     monkeypatch.setattr(repair, "_startup_check",
+  326:                         lambda: (False, "web\\app.py умер на старте (код 1)"))
+  327:     out = repair.self_apply(1)
+  328:     assert "НЕ ВНЕДРЁН" in out
+  329:     assert "старт дома после правки красный" in out
+  330:     assert target.read_text(encoding="utf-8") == "X = 1\n"
+  331: 
+  392:     out = repair.make_patch("core/config.py", "убери MODEL_NAME")
+  393:     assert "меняет API" in out and "MODEL_NAME" in out
+  394: 
+  395: 
+  396: def test_config_api_checked_again_at_apply(home):
+  397:     r"""Закон API — и на ПРИМЕНЕНИИ тоже: патч, собранный вчера с чужим
+  398:     набором имён (или подменённый), не ложится в дом сегодня."""
+  399:     cfg = _make_config(home)
+  400:     _raw_patch_dir(1, cfg, "PORT_WEB = 5001\nMODEL_NAME = 'qwen'\nEXTRA = 2\n")
+  401:     out = repair.apply_patch(1)
+  402:     assert "не применяется" in out
+  403:     assert "меняет API" in out
+  404:     assert "EXTRA" not in cfg.read_text(encoding="utf-8")
+  405: 
+  406: 
+  407: # ---------- диспетчер: «создай модуль <файл>: <ТЗ>» ----------
+  408: 
+
+### _fix11.py
+# -*- coding: utf-8 -*-
+from pathlib import Path
+import ast
+
+# 1. repair.py: str(p) -> p.as_posix() в промпте кодера
+p = Path(r"C:\Marfa\core\repair.py")
+s = p.read_text(encoding="utf-8")
+orig = s
+
+old = 'ЦЕЛЬ (НОВЫЙ ФАЙЛ): " + str(p) +'
+new = 'ЦЕЛЬ (НОВЫЙ ФАЙЛ): " + p.as_posix() +'
+
+if old in s:
+    s = s.replace(old, new, 1)
+    print("OK: repair.py prompt path -> as_posix")
+elif new in s:
+    print("OK: repair.py уже as_posix")
+else:
+    print("!! repair.py: шаблон не найден — пришли строку с 'ЦЕЛЬ (НОВЫЙ ФАЙЛ)'")
+
+if s != orig:
+    ast.parse(s)
+    p.with_suffix(".py.bak11").write_text(orig, encoding="utf-8")
+    p.write_text(s, encoding="utf-8")
+    print("repair.py записан, бэкап repair.py.bak11")
+
+# 2. тест: 4 бэкслэша -> 2 (в строке останется один '\')
+t = Path(r"C:\Marfa\tests\test_coder_freedom.py")
+ts = t.read_text(encoding="utf-8")
+orig_ts = ts
+
+if r'core\\\\voice.py' in ts:
+    ts = ts.replace(r'core\\\\voice.py', r'core\\voice.py')
+    print("OK: test: backslash 4 -> 2")
+
+if ts != orig_ts:
+    ast.parse(ts)
+    t.with_suffix(".py.bak11").write_text(orig_ts, encoding="utf-8")
+    t.write_text(ts, encoding="utf-8")
+    print("test записан, бэкап test_coder_freedom.py.bak11")
+
+print("DONE")
+
+### guard_k59.jsonl — последние 5 строк
+{"ts": "2026-12-28 00:32:55", "level": "exact", "ratio": 1.0, "текст": "патч №17 НЕ ПРИМЕНЁН: старт дома после правки красный — нового файла не было — я"}
+{"ts": "2026-12-28 00:39:22", "level": "semantic", "ratio": 0.898, "текст": "КОДЕР — требование: в строке 1498 оберни app.run(host=\"127.0.0.1\", port=PORT_WEB"}
+{"ts": "2026-12-28 00:43:16", "level": "exact", "ratio": 1.0, "текст": "патч №17 НЕ ПРИМЕНЁН: старт дома после правки красный — нового файла не было — я"}
+{"ts": "2026-12-28 00:48:52", "level": "exact", "ratio": 1.0, "текст": "патч №17 НЕ ПРИМЕНЁН: старт дома после правки красный — нового файла не было — я"}
+{"ts": "2026-12-28 00:57:29", "level": "exact", "ratio": 1.0, "текст": "патч №17 НЕ ПРИМЕНЁН: старт дома после правки красный — нового файла не было — я"}

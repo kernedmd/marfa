@@ -1,0 +1,308 @@
+===== /api/chat (оригинал + G73) (@ 54020) =====
+            if type(_g73_об).__name__ in ("Flask", "Bottle"):
+                _g73_фласк = _g73_об
+                break
+        if _g73_фласк is not None:
+            for _g73_правило in list(_g73_фласк.url_map.iter_rules()):
+                если_чат = "chat" in str(_g73_правило.rule)
+                если_пост = "POST" in (_g73_правило.methods or set())
+                if not (если_чат and если_пост):
+                    continue
+                _g73_энд = _g73_правило.endpoint
+                _g73_старый = _g73_фласк.view_functions.get(_g73_энд)
+                если_жив = callable(_g73_старый)
+                уже_шит = getattr(_g73_старый, "_g73_кто_стежок", False)
+                if (not если_жив) or уже_шит:
+                    continue
+
+                def _g73_обёртка_чата(*аргументы,
+                                     _g73_исходный=_g73_старый,
+                                     **именованные):
+                    try:
+                        _g73_запомнить_кто()
+                    except Exception:
+                        pass
+                    return _g73_исходный(*аргументы, **именованные)
+
+                _g73_обёртка_чата._g73_кто_стежок = True
+                _g73_фласк.view_functions[_g73_энд] = _g73_обёртка_чата
+                _g73_обёрнутые_пути.append(str(_g73_правило.rule))
+    except Exception:
+        pass
+    try:
+        _g73_МЕТКА.parent.mkdir(parents=True, exist_ok=True)
+        _g73_МЕТКА.write_text(_g73_json.dumps({
+            "круг": 73,
+            "время": _g73_время.strftime("%Y-%m-%d %H:%M:%S"),
+            "маршруты": _g73_обёрнутые_пути}, ensure_ascii=False),
+            encoding="utf-8")
+    except Exception:
+        pass
+except Exception:
+    pass
+# — конец стежка 73 (панель) —
+
+# ==== КРУГ 74 «ЁЛКА»: фотолётка — чат-фото падает в дом, мозг видит путь ====
+# Урок вечера 26.12.2026: Создатель показал Марфе ёлку фото в чате — мозг
+# честно увидел только «бинарный файл, 113654 байта», пути у него не было;
+# путь с рабочего стола СТРАЖ честно не пустил (shutil). Никто не виноват:
+# у дома не было фотолётки. Лечение: фото из чата живёт в дом\входящие\,
+# путь — прямо в контексте мозга. СТРАЖ не тронут: он был прав.
+# (круг 74 «ЁЛКА», ревизия 1; глаза «посмотри <путь>» — ревизия 2)
+
+def _к74_норм_имя(имя):
+    """Имя файла без путей и опасных символов."""
+    import re as _re
+    и = str(имя or "").strip().replace("\\", "/").split("/")[-1]
+    и = _re.sub(r"[^\w\-. ]+", "_", и, flags=_re.UNICODE).strip(" ._")
+    return и[:80]
+
+
+def _к74_папка_фото():
+    from pathlib import Path as _P
+    д = _P(__file__).resolve().parents[1]      # web\app.py -> дом
+    п = д / "входящие"
+    п.mkdir(parents=True, exist_ok=True)
+    return п
+
+
+def _к74_расш(имя, сырые):
+    """Расширение фото: по имени, а нет имени — по магии байтов."""
+    н = str(имя or "").lower()
+    for р in (".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"):
+        if н.endswith(р):
+            return р
+    if сырые:
+        if сырые.startswith(b"\x89PNG"):
+            return ".png"
+        if сырые.startswith(b"\xff\xd8\xff"):
+            return ".jpg"
+        if сырые.startswith(b"GIF8"):
+            return ".gif"
+        if сырые.startswith(b"BM"):
+            return ".bmp"
+        if сырые.startswith(b"RIFF") and сырые[8:12] == b"WEBP":
+            return ".webp"
+    return ""
+
+
+def _к74_сохрани_фото(сырые, имя):
+    """Фото — в «входящие», путь — назад мозгу; коллизии лечит счётчик."""
+    п = _к74_папка_фото()
+    расш = _к74_расш(имя, сырые)
+    корень = _к74_норм_имя(имя) or "фото_чата"
+    if not корень.lower().endswith(расш):
+        корень = корень + расш
+    путь = п / корень
+    с = 2
+    while путь.exists():
+        путь = п / ("%s_%d%s" % (путь.stem, с, путь.suffix))
+        с += 1
+    with open(путь, "wb") as ф:
+        ф.write(сырые)
+    return str(путь)
+
+
+_к74_ориг_handle_file = _handle_file
+
+
+def _handle_file(data=None, session=None, *args, **kwargs):
+    """КРУГ 74: сначала — как всегда; если в руках фото — ещё и сохранить,
+    и сказать мозгу путь. Стежок не роняет дом: любая ошибка — как до
+    круга."""
+    инфо = _к74_ориг_handle_file(data, session, *args, **kwargs)
+    try:
+        б64 = str((data or {}).get("file_b64") or "").strip()
+        if not б64:
+            return инфо
+        if "base64," in б64:
+            б64 = б64.split("base64,", 1)[1]
+        б64 = "".join(б64.split())
+        import base64 as _b64
+        сырые = _b64.b64decode(б64)
+        имя = ((data or {}).get("file_name")
+               or (data or {}).get("filename")
+               or (data or {}).get("name") or "")
+        if not _к74_расш(имя, сырые):
+            return инфо        # не фото — не наше дело
+        путь = _к74_сохрани_фото(сырые, имя)
+        приписка = ("\n[КРУГ 74-ФОТО]: фото из чата сохранено в доме: %s "
+                    "(%d байт)." % (путь, len(сырые)))
+        if инфо:
+            return str(инфо) + приписка
+        return приписка.strip()
+    except Exception:
+        return инфо
+# ==== конец стежка КРУГ 74 «ЁЛКА» (фотолётка) ====
+
+if __name__ == "__main__":
+    try:
+        from evolution import lessons as _lessons
+        _lessons.ensure_file()
+    except Exception:
+        pass
+    print(f"Панель Марфы стартует на порту {PORT_WEB}")
+    print(f"   Мозг: {config.BRAIN_URL}")
+    print(f"   Память: data/context/ (модуль v2)")
+    print(f"   Самодиагностика: core/repeat_guard.py (v2)")
+    print(f"   Файлы: data/uploads/ (макс. 2 МБ)")
+    app.run(host="127.0.0.1", port=PORT_WEB, debug=False)
+===== маркер ОТВЕТ-НА (@ 16753) =====
+)
+    t0 = time.time()
+    try:
+        # КРУГ 58 (ТЗ «Живой диалог»): мозг видит нить — цитата родителя
+        # перед текстом; в историю ляжет чистый текст, родитель — в meta
+        brain_text = text or "(файл без текста)"
+        if rt is not None:
+            try:
+                _parent = next((t for t in DIALOGS.turns(session)
+                                if isinstance(t, dict) and t.get("номер") == rt), None)
+                if _parent is not None:
+                    brain_text = "[ОТВЕТ-НА №%d: %s]\n%s" % (
+                        rt, str(_parent.get("text", ""))[:200], brain_text)
+            except Exception:
+                pass
+        история_хода = _k68_accountant(history)
+        reply = Agent().handle(brain_text, reply_to=rt, history=история_хода)
+    except Exception as e:
+        progress.finish(source="")
+        return jsonify({"reply": "Ошибка: " + str(e)}), 500
+    secs = round(time.time() - t0, 1)
+    progress.finish(secs=secs, source=reply.source)
+    return jsonify(_complete_turn(session, text, reply, secs, reply_to=rt))
+
+
+@app.post("/api/chat/stream")
+def api_chat_stream():
+    data = request.get_json(force=True, silent=True) or {}
+    text = (data.get("text") or "").strip()
+    if not text and not data.get("file_b64"):
+        return jsonify({"error": "empty"}), 400
+    try:
+        session = _safe_session(str(data.get("session") or "default"))
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+
+    ctx = load_context(session)
+    memory_prefix = ""
+    if ctx.get("summary"):
+        memory_prefix = f"[КОНТЕКСТ ПАМЯТИ]: {ctx['summary']}\n\n"
+    memory_prefix += "[ПРАВИЛО R4]: Не повторяй свои предыдущие ответы дословно. Если мысль уже высказана — скажи об этом прямо или углуби её.\n\n"
+
+    file_info = _handle_file(data, session)
+    # КРУГ 58 (ТЗ «Живой диалог»): «Ответить» — на какой номер отвечает Создатель
+    rt = data.get("reply_to", data.get("ответ_на"))
+    try:
+        rt = int(rt) if rt is not None 
+===== agent.py: строки с camera =====
+ 469:     "camera",             # глаза: кадр и описание вслух
+ 491:     входов (camera, self_heal, screenshot, restart_ears,
+ 649:     "ИСКЛЮЧЕНИЕ — инструменты, которым аргументы НЕ нужны: camera, "
+1057:         cam_ok = eyes.camera_module_ok()
+2230:             return Reply(eyes.describe_camera_text(), "python", "camera")
+2329:             return Reply(eyes.camera_selftest(), "python", "camera_selftest")
+===== agent.py: строки с ОТВЕТ-НА =====
+===== _action_is_empty =====
+def _action_is_empty(action: dict) -> bool:
+    """Ф80: действие без аргументов — «баланс: ОК» без текста.
+
+    Живой лог: мозг звал check_brackets/code_patch с пустыми или
+    пробельными аргументами — инструмент честно отвечал своей
+    шпаргалкой, а ход Создателя сгорал. True — все значения args
+    пусты/пробельны (или args нет вовсе): переспросим с уколом.
+
+    РАУНД 4 №14: 0 и False — ЗНАЧЕНИЯ, а не пустота. {"offset": 0}
+    и {"recursive": False} — настоящие аргументы; раньше они считались
+    промахом и получали укол вместо работы. Пустота — только None,
+    пустая строка/пробелы, пустой список/словарь.
+
+    ЛЕЧЕНИЕ 20.12: имя из _NO_ARG_TOOLS — НЕ пустота: орган без
+    входов (camera, self_heal, screenshot, restart_ears,
+    find_ears_script) зовётся с пустым args по природе — False,
+    укол не звонит, диспетчер исполняет.
+    """
+    tool = str(action.get("tool") or "") if isinstance(action, dict) else ""
+    if tool in _NO_ARG_TOOLS:
+        return False
+    args = action.get("args") if isinstance(action, dict) else None
+    if not isinstance(args, dict) or not args:
+        return True
+    for v in args.values():
+        if isinstance(v, str):
+            if v.strip():
+                return False
+        elif isinstance(v, bool):
+            return False
+        elif isinstance(v, (int, float)):
+            return False
+        elif v:
+            return False
+    return True
+
+===== memory._now: НЕТ на уровне модуля =====
+===== memory._ts =====
+def _ts(v, default=None) -> Optional[float]:
+    """Честный таймстамп из чего угодно (K5 аудита 22.11): число — как есть,
+    ISO-строка — в float, мусор/None — default. Одна запись с created_at
+    строкой (импорт, ручная правка, будущая миграция) не должна ронять
+    recall/compress_old всего дома."""
+    if v is None:
+        return default
+    if isinstance(v, (int, float)):
+        return float(v)
+    try:
+        return dt.datetime.fromisoformat(str(v)).timestamp()
+    except ValueError:
+        return default
+
+===== core/dialog_bridge.py (целиком) =====
+# -*- coding: utf-8 -*-
+"""core/dialog_bridge.py — КРУГ 58: мост «задачи -> живой диалог».
+
+ТЗ «Живой диалог, задачи и ответы»: ходы задач (начало, шаг, финиш)
+ложатся в историю диалога записями meta.тип="прогресс" — Создатель
+видит в чате, что дом строит, не открывая консоль.
+
+Законы моста:
+- живой диалог — СВЕЖАЙШАЯ сессия (по времени файла): задача пишется
+  туда, где Создатель разговаривает сейчас; сессий нет — тихо мимо
+  (показывать некому);
+- поломка моста НИКОГДА не рвёт задачу: любой сбой глотается —
+  задача важнее отчёта о ней;
+- запись — обычный ход ассистента: история, мозг, экспорт и страж
+  видят её как родную, чат рисует карточкой (⟳ строка).
+"""
+from __future__ import annotations
+
+
+def _живая_сессия():
+    """Самая свежая сессия диалога (по времени файла) или None."""
+    try:
+        from core.dialog import DialogStore
+        store = DialogStore()
+        best, best_mt = None, -1.0
+        for p in store.dir.glob("session_*.json"):
+            mt = p.stat().st_mtime
+            if mt > best_mt:
+                best, best_mt = p.stem[len("session_"):], mt
+        return best
+    except Exception:
+        return None
+
+
+def записать(текст, задача=None):
+    """Ход задачи — в живой диалог. Сбой — тихо: задача важнее."""
+    try:
+        sid = _живая_сессия()
+        if not sid:
+            return False
+        from core.dialog import DialogStore
+        meta = {"тип": "прогресс"}
+        if задача:
+            meta["задача"] = str(задача)[:32]
+        DialogStore().append(sid, "assistant",
+                             "⟳ " + str(текст)[:500], meta=meta)
+        return True
+    except Exception:
+        return False

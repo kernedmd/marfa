@@ -1,0 +1,12 @@
+# -*- coding: utf-8 -*-
+"""core/repeat_guard.py — Самодиагностика против зацикливания (R4).
+Утверждено Создателем 08.12.2026. Версия v2.
+"""
+import string
+
+def check_repeat(session, new_text, history):
+    return {"is_repeat": False, "ratio": 0.0, "level": None, "similar_to": None}
+
+
+def repeat_reply():
+    return "Я уже это говорила. Спрашивай иначе."

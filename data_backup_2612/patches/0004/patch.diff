@@ -1,0 +1,13 @@
+--- было/repeat_guard.py
++++ стало/repeat_guard.py
+@@ -34,5 +34,9 @@
+     return {"is_repeat": False, "ratio": 0.0, "level": None, "similar_to": None}
+ 
+ 
+-def repeat_reply():
+-    return "я уже отвечала на это, но могу углубить ответ — уточни, что именно интересно"+def repeat_reply(text, history):
++    assistant_history = [h for h in history if h['role'] == 'assistant']
++    if len(assistant_history) < 5:
++        return text
++
++    return "я уже отвечала на это, но могу углубить ответ — уточни, что именно интересно"

@@ -1,0 +1,474 @@
+=== selfbuild.py :: claim_top_weak_spot (строки 307-315) ===
+def claim_top_weak_spot(data_dir=None):
+    """Самый приоритетный открытый недуг — его берёт следующий цикл."""
+    spots = open_weak_spots(data_dir)
+    if not spots:
+        return None
+    spots.sort(key=lambda s: (-int(s.get("приоритет", 0)), int(s.get("id", 0))))
+    return spots[0]
+
+
+=== selfbuild.py :: close_weak_spot (строки 316-335) ===
+def close_weak_spot(spot_id, status="починено", data_dir=None):
+    p = _weak_path(data_dir)
+    if not p.exists():
+        return False
+    try:
+        items = json.loads(p.read_text(encoding="utf-8-sig"))
+    except Exception:
+        return False
+    for s in items:
+        if isinstance(s, dict) and s.get("id") == spot_id:
+            s["статус"] = status
+            s["закрыто"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1), encoding="utf-8")
+            os.replace(tmp, p)
+            return True
+    return False
+
+
+# ---- дневник самостройки (ТЗ, фишка 1) ----
+=== selfbuild.py :: begin_cycle (строки 347-362) ===
+def begin_cycle(goal, target_path, now=None, data_dir=None, logs_dir=None,
+                critical=False):
+    """Вход в самостройку: лимиты, вето, регистрация, лог."""
+    ok, why = can_start(now, critical, data_dir)
+    if not ok:
+        log_event("отказ", goal=goal, detail=why, logs_dir=logs_dir)
+        return False, why
+    ask, reason = veto(target_path)
+    if ask:
+        log_event("вето", goal=goal, detail=reason, logs_dir=logs_dir)
+        return False, "Шаг опасен (" + reason + "). Продолжить?"
+    register_start(goal, now, data_dir)
+    log_event("начало", goal=goal, detail=str(target_path), logs_dir=logs_dir)
+    return True, "можно"
+
+
+=== selfbuild.py :: can_work (строки 460-485) ===
+def can_work(now=None, data_dir=None):
+    """(можно, причина) для рабочего дела: стоп-слово, тихий час,
+    дневной лимит, перерыв между делами."""
+    now = now or datetime.now()
+    st = load_state(data_dir)
+    if st.get("стоп"):
+        return False, "стоп-слово: рабочая самостройка выключена"
+    if quiet_now(now):
+        return False, "тихий час (01:30-07:00)"
+    день = now.strftime("%Y-%m-%d")
+    сегодня = st.get("работа_сегодня") or {}
+    if сегодня.get("дата") == день and (сегодня.get("дела") or 0) >= WORK_MAX_PER_DAY:
+        return False, "лимит: уже %d рабочих дел сегодня" % WORK_MAX_PER_DAY
+    последний = st.get("последняя_работа")
+    if последний:
+        try:
+            прошлый = datetime.strptime(последний, "%Y-%m-%d %H:%M:%S")
+            минут = (now - прошлый).total_seconds() / 60.0
+            if минут < WORK_COOLDOWN_MIN:
+                return False, ("перерыв между делами: %.0f мин из %d"
+                               % (минут, WORK_COOLDOWN_MIN))
+        except ValueError:
+            pass
+    return True, ""
+
+
+=== selfbuild.py :: set_mode (строки 937-950) ===
+def set_mode(автоправка=True):
+    """Круг 63/65: переключить режим самостройки (автоправка vs щадящий)."""
+    try:
+        st = load_state()
+    except Exception:
+        st = {}
+    auto = bool(автоправка)
+    st["автоправка"] = auto
+    st["щадящий_режим"] = not auto
+    try:
+        save_state(st)
+    except Exception:
+        pass
+    return auto
+=== selfbuild.py :: _queue_add (строки 655-686) ===
+def _queue_add(finding, data_dir=None):
+    """Находка — в очередь дел самостройки (data/selfbuild_queue.json),
+    с дедупом: одна беда — один пункт."""
+    try:
+        п = _queue_file(data_dir)
+        items = []
+        if п.exists():
+            try:
+                items = json.loads(п.read_text(encoding="utf-8-sig"))
+            except Exception:
+                items = []
+        if not isinstance(items, list):
+            items = []
+        for x in items:
+            if isinstance(x, dict) and x.get("находка") == str(finding)[:300]:
+                return None
+        номер = max((x.get("id", 0) for x in items if isinstance(x, dict)),
+                    default=0) + 1
+        item = {"id": номер,
+                "ts": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                "находка": str(finding)[:300], "статус": "открыто"}
+        items.append(item)
+        п.parent.mkdir(parents=True, exist_ok=True)
+        tmp = п.with_suffix(".tmp")
+        tmp.write_text(json.dumps(items, ensure_ascii=False, indent=1),
+                       encoding="utf-8")
+        os.replace(tmp, п)
+        return номер
+    except Exception:
+        return None
+
+
+=== repair.py :: make_patch (строки 856-1072) ===
+def make_patch(path_str: str, requirement: str) -> str:
+    """ПС-1: кодер пишет патч — В ПЕСОЧНИЦУ data\\patches, не в core\\.
+
+    Создатель или мозг (инструмент code_patch) дают файл и требование.
+    Возвращает честный отчёт: где патч лежит и как его применить.
+    В14 аудита-6: весь конвейер под мьютексом — два параллельных вызова
+    не делят один номер патча и не танцуют VRAM дважды.
+    """
+    requirement = (requirement or "").strip().strip(",;:.! ")
+    path_str = (path_str or "").strip()
+    if not path_str or not requirement:
+        return ("почини что? Формат: «почини <файл>: <что сделать>», "
+                "например: «почини scripts\\hello.py: добавь функцию "
+                "приветствия». Список готовых — «патчи»")
+    p = guard.resolve_path(path_str)
+    guard.enforce(guard.check_path(p), {"tool": "code_patch"})
+    # К11: ядро дома не патчим даже легальным конвейером (defence in depth
+    # к immutable-замку стража: страж ремонт пускает, repair — нет)
+    imm = _immutable_refusal(p)
+    if imm is not None:
+        _log({"path": str(p), "requirement": "(скрыто)", "ok": False,
+              "note": "immutable-цель"})
+        return imm
+    # К7/К11: тесты кодер не патчит (оракул исполнения) — уже в списке
+    # Ф167: спящие слуги (модели) — человеческий диагноз ПЕРВЫМ (важнее
+    # сит-чека: «разбуди горло» полезнее «не .py»)
+    not_code = not_code_reply(p)
+    if not_code is not None:
+        _lesson("кодер-взялся-за-модель",
+                "мозг вёл кодера в %s (%s)" % (p.name, p.suffix or "без суффикса"))
+        _log({"path": str(p), "requirement": requirement, "ok": False,
+              "note": "не-код: %s" % (p.suffix or "без суффикса")})
+        return not_code
+    # В6/Ф167: остальные не-.py (.json/.bat/.md...) — ранний отказ ДО
+    # чтения, танца VRAM и генерации (раньше они проходили к кодеру ради
+    # отказа «чиню только .py» в самом конце конвейера)
+    if p.suffix.lower() != ".py" and p.is_file():
+        _log({"path": str(p), "requirement": requirement, "ok": False,
+              "note": "не .py"})
+        return ("%s — не .py-файл: кодер лечит только код (любого размера: "
+                "малые — целиком, большие — блоками). Если это конфиг/"
+                "документ — правит Создатель в блокноте, если модель — "
+                "«разбуди <слугу>»" % p.name)
+    try:
+        if p.is_file():
+            # Windows-прогон батареи 30.11.2026: hands читает байты
+            # честно, диск Windows хранит CRLF — и \r\n уезжал в промпт
+            # кодера и в сравнение «без изменений». Конвейер живёт в
+            # LF-нормализованном тексте (бэкап — байт-в-байт, см. ниже).
+            # УКАЗ 08.12 «БЕЗ ПОТОЛКА 250»: размер файла больше не отказ —
+            # большие файлы правятся режимом БЛОКОВ (ниже).
+            src = hands.read_file(p).replace("\r\n", "\n")
+        else:
+            src = ""      # новый файл — самый лёгкий случай для кодера
+    except PermissionError as e:
+        return "СТРАЖ не пустил к файлу: %s" % e
+    except ValueError as e:
+        # Ф167: 2 МБ-лимит чтения раньше улетал в панель загадкой
+        # «инструмент споткнулся» — теперь диагноз человеческим языком
+        _lesson("кодер-файл-не-по-зубам", "%s: %s" % (p.name, e))
+        _log({"path": str(p), "requirement": requirement, "ok": False,
+              "note": "не читается: %s" % e})
+        return ("файл %s не читается: %s. Если это модель или слуга — "
+                "лечение не патч: «разбуди горло» поднимает слугу, а "
+                "модели не чинят — их ставят"
+                % (p.name, e))
+    # эфир: VRAM-танец — САМОЕ долгое действие дома (десятки секунд,
+    # дважды: глаза приседают, кодер поднимается) — чат обязан это видеть
+    progress.stage("поднимаю кодера: VRAM-танец — глаза присядут, это десятки секунд…")
+    ok, note = ensure_server()
+    if not ok:
+        _log({"path": str(p), "requirement": requirement, "ok": False,
+              "note": note})
+        return "КОДЕР не поднялся: %s" % note
+    # К4 аудита-6: подпись содержимого — между «патч готов» и «примени»
+    # мозг свободно перезаписывает файл в data/: sha256 едет в мете и
+    # журнале, применении сверяется. К7/С7: требование с секретом в лог
+    # и уроки не уезжает дословно (уезжает пометка).
+    req_clean = requirement
+    try:
+        if not guard.check_secrets(requirement).allowed():
+            req_clean = "(требование содержит секрет — в лог не пишем)"
+    except Exception:
+        pass
+    lines = ["КОДЕР — требование: %s" % requirement,
+             "файл: %s%s" % (p, " (новый)" if not src else ""), note]
+    try:
+        n_lines = len(src.splitlines()) if src else 0
+        # УКАЗ 08.12: файл ЛЮБОГО размера. Малый (и влезающий в контекст) —
+        # ЦЕЛИКОМ (полная перезапись до 500 строк, по уверенности кодера);
+        # большой или не влезающий — режим БЛОКОВ: точечная замена или
+        # добавление блока, файл целиком в контекст не едет.
+        mode = "full"
+        prompt = CODER_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) + \
+            "\n\nТРЕБОВАНИЕ: " + requirement + "\n\n"
+        if src:
+            prompt += "ФАЙЛ (целиком):\n```python\n" + src + "```\n"
+        else:
+            prompt += "ФАЙЛ НОВЫЙ — создай его с нуля по требованию.\n"
+        if src and n_lines > config.CODER_FULL_FILE_LINES:
+            mode = "blocks"
+        else:
+            # В3 аудита-6: бюджет контекста — закон физики, ДО запроса:
+            # файл + требование + генерация > 8192 = context shift и патч
+            # по обрезанному файлу (config-195). Теперь это не отказ, а
+            # перевод в режим БЛОКОВ.
+            need = config.token_estimate(prompt) + config.CODER_MAX_TOKENS
+            if need > config.CODER_CTX_TOKENS:
+                mode = "blocks"
+        blocks_note = None
+        if mode == "full":
+            progress.stage("кодер печатает патч: 7B пишет файл целиком…")
+            answer = _ask_coder(prompt)
+            code = _extract_code(answer)
+        else:
+            # шаг 1: контур → кодер выбирает блоки; шаг 2: фрагменты →
+            # патч блоками; применение ПОШАГОВОЕ — синтаксис после
+            # КАЖДОГО блока; брак — один ретрай «исправить самой».
+            progress.stage("файл большой (%d строк) — кодер смотрит контур "
+                           "и выбирает блоки…" % n_lines)
+            frags, pick = _pick_fragments(src, requirement)
+            bprompt = (CODER_BLOCK_PROMPT + "\n\nЦЕЛЬ ПАТЧА: " + str(p) +
+                       "\n\nТРЕБОВАНИЕ: " + requirement +
+                       "\n\nФРАГМЕНТЫ ФАЙЛА (%s):\n```python\n" % pick +
+                       frags + "```\n")
+            need = config.token_estimate(bprompt) + config.CODER_MAX_TOKENS
+            if need > config.CODER_CTX_TOKENS:
+                raise ValueError("фрагменты не влезают в контекст кодера "
+                                 "(~%d ток нужно, есть %d): скажи точнее, "
+                                 "какой блок менять — уберу лишние"
+                                 % (need, config.CODER_CTX_TOKENS))
+            progress.stage("кодер печатает блочный патч (применю по одному, "
+                           "синтаксис после каждого)…")
+            try:
+                answer = _ask_coder(bprompt)
+                blocks = _parse_blocks(answer)
+                code, applied_n = _apply_blocks(src, blocks, p.name)
+            except ValueError as e:
+                # закон «исправить самой»: один ретрай с ошибкой в промпте
+                progress.stage("блок забракован — кодер чинит сам себя "
+                               "(один ретрай)…")
+                retry = (bprompt + "\n\nПРЕДЫДУЩАЯ ПОПЫТКА БРАКОВАНА: " +
+                         str(e) + "\nВерни исправленные блоки заново, "
+                         "строго по формату.")
+                answer = _ask_coder(retry)
+                blocks = _parse_blocks(answer)
+                code, applied_n = _apply_blocks(src, blocks, p.name)
+            blocks_note = "режим БЛОКОВ: %s, применено блоков: %d" % (
+                pick, applied_n)
+        _check_patch(p, code)
+        # К6 аудита-6: исчезнувшие функции — НЕ мнение LLM, а закон кода
+        # (урок круга 22). _names_summary их показывает, _check_patch
+        # раньше пропускал: ампутация половины модуля проходила AST.
+        if src:
+            of, _oc = _ast_names(src)
+            nf, _nc = _ast_names(code)
+            gone = of - nf
+            if gone:
+                raise ValueError("патч ампутировал функции (%s) — кодер "
+                                 "обязан сохранять существующие; скажи "
+                                 "точнее, что именно менять"
+                                 % ", ".join(sorted(gone)[:6]))
+            # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: config.py — значения без
+            # согласования; имена верхнего уровня (API) — закон
+            _check_config_api(p, code, src)
+        if src and code.strip() == src.strip():
+            raise ValueError("кодер вернул файл БЕЗ ИЗМЕНЕНИЙ — требование "
+                             "не выполнено (скажи точнее, что именно менять)")
+        d = _next_patch_dir()
+        d.mkdir(parents=True, exist_ok=True)
+        # write_bytes: трансляция LF->CRLF на Windows расходила sha256
+        # (мета считала LF, на диске лежал CRLF) — патч «менялся сам».
+        (d / p.name).write_bytes(code.encode("utf-8"))
+        # Ф154 «ДИФФ ПАТЧА»: дифф рождается ВМЕСТЕ с патчем — «что
+        # меняет патч N» отвечает фактами диффа и AST, а не пересказом
+        # требования (гейт §5: истину говорит код, не LLM)
+        diff_text = _build_diff(src, code, p.name)
+        _patch_diff_path(d).write_bytes(diff_text.encode("utf-8"))
+        add_n, rem_n = _diff_stats(diff_text)
+        meta = {"target": str(p), "file_name": p.name,
+                "requirement": requirement, "new_file": not bool(src),
+                "applied": False, "added": add_n, "removed": rem_n,
+                "mode": mode,
+                "src_lines": n_lines,
+                "sha256": hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                "ts": dt.datetime.now().isoformat(timespec="seconds")}
+        if blocks_note:
+            meta["blocks"] = blocks_note
+        _write_meta(d, meta)
+        _log({"path": str(p), "requirement": req_clean, "ok": True,
+              "patch": str(d), "mode": mode, "sha256": meta["sha256"]})
+        _lesson("кодер-патч", "%s (%s): %s"
+                % (p.name, mode, req_clean[:200]))
+        own = ("; мне можно самой — «внедри патч %s»: бэкап, дым-тест, "
+               "автоОткат при красном (Ф75)" % d.name
+               if self_write_resolution() is not None else "")
+        extra = ([blocks_note] if blocks_note else []) + [
+            "файл %d строк; патч тронет: +%d/−%d строк"
+            % (n_lines, add_n, rem_n)] if src else []
+        return "\n".join(lines + extra + [
+            "патч №%s ГОТОВ: %s" % (d.name, d / p.name),
+            "посмотреть можно в блокноте; применить — скажи «примени "
+            "патч %s» (старый файл уйдёт в бэкап; откат — «откати "
+            "патч %s»)%s" % (d.name, d.name, own),
+            release()])
+    except ValueError as e:
+        _log({"path": str(p), "requirement": req_clean, "ok": False,
+              "error": str(e)})
+        _lesson("кодер-брак", str(e))
+        return "\n".join(lines + [str(e), release()])
+    except Exception as e:
+        _log({"path": str(p), "requirement": req_clean, "ok": False,
+              "error": str(e)})
+        _lesson("кодер-ошибка", str(e))
+        return "\n".join(lines + ["ошибка кодера: %s" % e, release()])
+
+
+=== repair.py :: self_apply (строки 1916-2029) ===
+def self_apply(n: int) -> str:
+    """Ф75: Марфа внедряет патч №N САМА — с резолюцией, бэкапом,
+    дым-тестом и автоОткатом.
+
+    Директива Создателя (22.11): «дай Марфе свободу, чтоб она могла
+    уже сама писать и внедрять себя — она умная модель». Свобода —
+    не вседозволенность: без резолюции — честный отказ; с резолюцией —
+    конвейер с бронёй: бэкап → запись через руки (страж) → дым-тест
+    модуля → красный? автоОткат, старый файл возвращается на место.
+    """
+    if self_write_resolution() is None:
+        return ("самовнедрение не разрешено. Одна фраза Создателя "
+                "включает его: «разреши внедрять себя». Пока — «примени "
+                "патч %d»: применю я, а внедрит Создатель" % n)
+    with _CONV_LOCK:
+        d = _patch_dir(n)
+        if d is None:
+            return "патча №%d нет — скажи «патчи», покажу список" % n
+        meta = _read_meta(d)
+        if meta.get("applied"):
+            return "патч №%d уже применён — повторно не внедряю" % n
+        pf = _patch_file(d, meta)
+        if pf is None:
+            return ("патч №%d битый: file_name не пустое имя внутри "
+                    "песочницы" % n)
+        sha = hashlib.sha256(pf.read_bytes()).hexdigest()
+        if meta.get("sha256") and sha != meta["sha256"]:
+            _log({"self_apply": n, "ok": False,
+                  "note": "патч изменён после создания"})
+            return ("патч №%d ИЗМЕНЁН после создания (sha256 не совпал) — "
+                    "себя внедрять его нельзя" % n)
+        try:
+            target = guard.resolve_path(str(meta.get("target") or ""))
+            guard.enforce(guard.check_path(target), {"tool": "self_apply"})
+        except PermissionError as e:
+            return "СТРАЖ не пустил цель патча №%d: %s" % (n, e)
+        code = pf.read_text(encoding="utf-8")
+        try:
+            _check_patch(target, code)
+        except ValueError as e:
+            return "патч №%d не внедряется: %s" % (n, e)
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: config.py — значения можно,
+        # API — нет; сверка с СЕГОДНЯШНИМ файлом на диске
+        try:
+            _check_config_api(target, code)
+        except ValueError as e:
+            return "патч №%d не внедряется: %s" % (n, e)
+        # эфир: внедрение — долгое действие (старт-проверка и тесты)
+        progress.stage("внедряю патч №%d: бэкап → запись → "
+                      "старт-проверка → дым-тест…" % n)
+        try:
+            if target.is_file():
+                # бэкап — байт-в-байт: write_text на Windows удваивал
+                # переводы строк (CRLF -> CRCRLF), и откат возвращал
+                # файл с лишними пустыми строками
+                (d / ("backup_" + target.name)).write_bytes(
+                    _read_capped(target).encode("utf-8"))
+            hands.write_file(target, code, _via="repair")
+        except PermissionError as e:
+            return "СТРАЖ не пустил: %s" % e
+        except Exception as e:
+            _lesson("самовнедрение-сбой", "запись: %s" % e)
+            return "запись не удалась: %s — дом не тронут" % e
+        # УКАЗ СОЗДАТЕЛЯ 08.12: py_compile после любой правки — для Себя
+        # тот же закон, что для Создателя (броня одна для всех, Ф75)
+        ok_c, msg_c = _py_compile(target)
+        if not ok_c:
+            return _red_rollback(n, d, target, msg_c,
+                                 "синтаксис после правки красный",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
+        # УКАЗ 08.12 «ТРИ СВОБОДЫ КОДЕРА»: python web\app.py на 10 секунд —
+        # и для Себя тот же закон: упал старт — автоОткат + отчёт
+        # Архитектору (зеркало apply_patch, броня одна для всех)
+        ok_w, msg_w = _startup_check()
+        if not ok_w:
+            return _red_rollback(n, d, target, msg_w,
+                                 "старт дома после правки красный",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
+        ok, report = _smoke_test(target)
+        ran_pytest = report.startswith("pytest")
+        if not ok:
+            # автоОткат: не позеленевший дым-тест возвращает дом к прежнему
+            # состоянию (зеркало apply_patch, броня одна для всех)
+            return _red_rollback(n, d, target, report,
+                                 "дым-тест не позеленел",
+                                 verb="ВНЕДРЁН", log_key="self_apply",
+                                 lesson="самовнедрение")
+        meta["applied"] = True
+        meta["applied_ts"] = dt.datetime.now().isoformat(timespec="seconds")
+        meta["self_applied"] = True
+        _write_meta(d, meta)
+        _log({"self_apply": n, "target": str(target), "ok": True,
+              "startup": msg_w[:120], "smoke": report[:200]})
+        _lesson("самовнедрение", "%s -> %s" % (n, target.name))
+        # УКАЗ 08.12: отчёт правки — в форме указа Создателя
+        changed = int(meta.get("added", 0)) + int(meta.get("removed", 0))
+        ukaz = ("Изменено %d строк в файле %s. Синтаксис: OK (py_compile). "
+                "Старт web\\app.py: %s. Резервная копия: %s"
+                % (changed, target.name,
+                   ("OK (прожил %d c)" % config.CODER_STARTUP_CHECK_SEC
+                    if "зелёная" in msg_w else msg_w),
+                   str(d / ("backup_" + target.name))
+                   if (d / ("backup_" + target.name)).is_file()
+                   else "не нужна — файл новый"))
+        tests_note = ("дым-тест зелёный:\n%s" % report
+                      if ran_pytest
+                      else "прогон тестов НЕ состоялся (тестов модуля нет) "
+                      "— %s" % report)
+        return ("патч №%d ВНЕДРЁН мною: %s\n%s\n%s\nне понравится — "
+                "«откати патч %d»"
+                % (n, target, ukaz, tests_note, n))
+
+=== repair.py :: self_write_resolution (строки 1799-1816) ===
+def self_write_resolution() -> Optional[dict]:
+    """Резолюция Создателя на самовнедрение (data\\self_write.json).
+
+    Как моторика (hands_enabled.json) и живой язык (live_voice.json):
+    воля Создателя живёт в data/, не в коде — одна фраза включает,
+    одна выключает. Нет файла / битый JSON / enabled не True — гейт
+    закрыт (None), самовнедрение честно отказывает.
+    """
+    try:
+        raw = Path(config.SELF_WRITE_FILE).read_text(encoding="utf-8")
+        rec = json.loads(raw)
+        if isinstance(rec, dict) and rec.get("enabled") is True:
+            return rec
+    except Exception:
+        pass
+    return None
+

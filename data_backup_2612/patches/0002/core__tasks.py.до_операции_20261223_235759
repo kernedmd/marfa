@@ -1,0 +1,566 @@
+# -*- coding: utf-8 -*-
+"""Марфа — движок задач. Круг 52, ядро ТЗ «Живой диалог, задачи и ответы» (v1).
+
+Задача живёт между ходами: цель, статус, шаги, артефакты, отчёт (ТЗ, 3.2).
+Файл — <дом>/data/tasks.json, только разрешённая зона data/. Запись атомарная
+(tmp + replace), состояние пишется СРАЗУ при каждом изменении — до тяжёлого
+действия вызывающего, чтобы обрыв хода не терял задачу (ТЗ, раздел 7).
+
+Правила дома, зашитые в движке:
+  * не больше одной активной задачи; новая отменяет старую с отчётом (3.2);
+  * терминальный статус — всегда с отчётом (3.4); «готово» без артефактов —
+    провал с честной причиной (R11: обещание без действия — баг);
+  * черновики («надо бы…», 4.7) — отдельный инбокс, лимит 5;
+  * пауза хранит чекпоинт: текущий шаг и заметка; после рестарта панели —
+    продолжение с текущего шага, не с нуля (4.8);
+  * бюджет токенов (320): snapshot_for_context() — 3 поля,
+    progress_line() — одна строка (раздел 7).
+
+Все публичные методы возвращают словари, готовые к JSON: {"ok": ...}.
+Диспетчер (круг 53) зовёт их и вешает прогресс в эфир.
+"""
+from __future__ import annotations
+
+import json
+import os
+import threading
+import time
+from datetime import datetime
+from pathlib import Path
+
+try:
+    from core import config as _config   # дом сам знает свою границу
+except Exception:                        # автономный запуск вне дома
+    _config = None
+
+TASKS_FILE = None      # None -> <дом>/data/tasks.json; тесты подменяют путь
+
+_LOCK = threading.RLock()
+
+ACTIVE = ("new", "in_work", "waiting_input", "paused")
+TERMINAL = ("done", "failed", "cancelled")
+DRAFT_LIMIT = 5
+VERSION = 1
+
+
+def _home_dir():
+    if _config is not None:
+        return Path(_config.HOME_DIR)
+    return Path(os.environ.get("MARFA_HOME", ".")).resolve()
+
+
+def _tasks_file():
+    if TASKS_FILE is not None:
+        return Path(TASKS_FILE)
+    return _home_dir() / "data" / "tasks.json"
+
+
+def _now():
+    return datetime.now().isoformat(timespec="seconds")
+
+
+def _empty_state():
+    return {"version": VERSION, "tasks": [], "drafts": [], "updated": _now()}
+
+
+def _load():
+    path = _tasks_file()
+    if not path.exists():
+        return _empty_state()
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            st = json.load(f)
+    except Exception as e:
+        # битый файл не теряем молча — откладываем рядом и начинаем пустой
+        stamp = _now().replace(":", "-")
+        try:
+            path.rename(path.with_name(path.name + ".corrupt-" + stamp))
+        except Exception:
+            pass
+        st = _empty_state()
+        st["note"] = ("старый tasks.json был битым, отложен в .corrupt-" + stamp
+                      + " (" + str(e) + ")")
+        return st
+    if not isinstance(st, dict):
+        return _empty_state()
+    st.setdefault("tasks", [])
+    st.setdefault("drafts", [])
+    st.setdefault("version", VERSION)
+    return st
+
+
+def _save(state):
+    path = _tasks_file()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    state["updated"] = _now()
+    tmp = path.with_name(path.name + ".tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(state, f, ensure_ascii=False, indent=1)
+        f.flush()
+        os.fsync(f.fileno())
+    for _ in range(6):
+        try:
+            os.replace(str(tmp), str(path))
+            return
+        except PermissionError:
+            time.sleep(0.05)   # Windows: файл мог быть открыт читателем
+    os.replace(str(tmp), str(path))   # не вышло — пусть ошибка будет честной
+
+
+def _new_id(state, prefix):
+    day = datetime.now().strftime("%Y%m%d")
+    n = 1
+    for t in list(state["tasks"]) + list(state["drafts"]):
+        tid = str(t.get("id", ""))
+        if tid.startswith(prefix + "-" + day + "-"):
+            try:
+                n = max(n, int(tid.rsplit("-", 1)[-1]) + 1)
+            except ValueError:
+                pass
+    return "%s-%s-%03d" % (prefix, day, n)
+
+
+def _norm_steps(steps):
+    out = []
+    for s in (steps or []):
+        if isinstance(s, dict):
+            name = str(s.get("name") or s.get("step") or "шаг").strip()
+        else:
+            name = str(s).strip()
+        out.append({"name": name or "шаг", "status": "pending", "note": ""})
+    return out
+
+
+def _find_active(state):
+    for t in state["tasks"]:
+        if t.get("status") in ACTIVE:
+            return t
+    return None
+
+
+def _by_id(state, tid):
+    for t in state["tasks"]:
+        if t.get("id") == tid:
+            return t
+    return None
+
+
+def _find_draft(state, did):
+    for d in state["drafts"]:
+        if d.get("id") == did:
+            return d
+    return None
+
+
+def _copy(obj):
+    return json.loads(json.dumps(obj, ensure_ascii=False))
+
+
+def _report(task, status, summary):
+    rep = {
+        "task": task.get("id"),
+        "status": status,
+        "artifacts": list(task.get("artifacts") or []),
+        "summary": str(summary or "").strip(),
+    }
+    task["status"] = status
+    task["report"] = rep
+    task["updated"] = _now()
+    return rep
+
+
+def _target(state, task_id):
+    if task_id:
+        return _by_id(state, task_id)
+    return _find_active(state)
+
+
+# --------------------------------------------------------------- публичное --
+
+def ensure_file():
+    """Создать data/tasks.json, если его ещё нет. Возвращает {"ok": ...}."""
+    with _LOCK:
+        path = _tasks_file()
+        if path.exists():
+            return {"ok": True, "path": str(path), "created": False}
+        _save(_empty_state())
+        return {"ok": True, "path": str(path), "created": True}
+
+
+def state():
+    with _LOCK:
+        return _copy(_load())
+
+
+def active():
+    with _LOCK:
+        t = _find_active(_load())
+        return _copy(t) if t else None
+
+
+def get(task_id):
+    with _LOCK:
+        t = _by_id(_load(), task_id)
+        return _copy(t) if t else None
+
+
+def start(goal, steps, parent_msg=None):
+    """Взять задачу в работу. Активная была — отменяется с отчётом (3.2)."""
+    with _LOCK:
+        st = _load()
+        cancelled = None
+        old = _find_active(st)
+        if old is not None:
+            cancelled = _report(old, "cancelled",
+                                "Вытеснена новой задачей: " + str(goal or "")[:80])
+        t = {
+            "id": _new_id(st, "t"),
+            "goal": str(goal or "").strip(),
+            "status": "in_work",
+            "steps": _norm_steps(steps),
+            "artifacts": [],
+            "report": None,
+            "parent_msg": parent_msg,
+            "created": _now(),
+            "updated": _now(),
+            "pause_note": None,
+        }
+        if t["steps"]:
+            t["steps"][0]["status"] = "current"
+        st["tasks"].append(t)
+        _save(st)
+        out = {"ok": True, "task": _copy(t)}
+        if cancelled:
+            out["cancelled_previous"] = cancelled
+        return out
+
+
+def continue_active():
+    """«Продолжи задачу»: активная + её текущий шаг. Пауза/ожидание снимаются."""
+    with _LOCK:
+        st = _load()
+        t = _find_active(st)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        was = t["status"]
+        if was in ("paused", "waiting_input"):
+            t["status"] = "in_work"
+            t["updated"] = _now()
+            _save(st)
+        idx = None
+        for i, s in enumerate(t["steps"]):
+            if s["status"] == "current":
+                idx = i
+                break
+        if idx is None:
+            for i, s in enumerate(t["steps"]):
+                if s["status"] == "failed":
+                    idx = i
+                    break
+        ready = bool(t["steps"]) and idx is None and all(
+            s["status"] == "done" for s in t["steps"])
+        return {
+            "ok": True,
+            "task": _copy(t),
+            "step_index": idx,
+            "step": _copy(t["steps"][idx]) if idx is not None else None,
+            "resumed_from": was,
+            "ready_to_report": ready,
+        }
+
+
+def _step_index_guard(t, index):
+    try:
+        idx = int(index)
+    except (TypeError, ValueError):
+        return None, "индекс шага не число: %r" % (index,)
+    if not (0 <= idx < len(t["steps"])):
+        return None, "нет шага %s (всего %s)" % (idx, len(t["steps"]))
+    return idx, None
+
+
+def step_done(index, note="", artifact=None, task_id=None):
+    """Закрыть шаг. Пишется в файл сразу — до тяжёлого действия (раздел 7)."""
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        idx, err = _step_index_guard(t, index)
+        if err:
+            return {"ok": False, "reason": err}
+        s = t["steps"][idx]
+        s["status"] = "done"
+        s["note"] = str(note or "")[:200]
+        if artifact:
+            t["artifacts"].append(str(artifact))
+        for j in range(idx + 1, len(t["steps"])):
+            if t["steps"][j]["status"] == "pending":
+                t["steps"][j]["status"] = "current"
+                break
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t), "progress": progress_line_of(t)}
+
+
+def step_failed(index, reason="", task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        idx, err = _step_index_guard(t, index)
+        if err:
+            return {"ok": False, "reason": err}
+        s = t["steps"][idx]
+        s["status"] = "failed"
+        s["note"] = str(reason or "")[:200]
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t), "progress": progress_line_of(t)}
+
+
+def retry_step(index, task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        idx, err = _step_index_guard(t, index)
+        if err:
+            return {"ok": False, "reason": err}
+        t["steps"][idx]["status"] = "current"
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t)}
+
+
+def add_artifact(path, task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        t["artifacts"].append(str(path))
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t)}
+
+
+def finish(summary, status="done", task_id=None):
+    """Закрыть задачу отчётом (3.4). Без артефактов «готово» не бывает (R11)."""
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        if t["status"] in TERMINAL:
+            return {"ok": False, "reason": "задача уже закрыта: " + str(t["status"]),
+                    "task": _copy(t)}
+        status = status if status in ("done", "failed") else "done"
+        summary = str(summary or "").strip()
+        if status == "done" and not t.get("artifacts"):
+            status = "failed"
+            summary = ("Отчёт без артефакта — провал, не «готово» (R11). "
+                       "Честная причина: ни один артефакт не сохранён. " + summary).strip()
+        rep = _report(t, status, summary)
+        _save(st)
+        return {"ok": True, "report": rep, "task": _copy(t)}
+
+
+def fail(reason="", task_id=None):
+    return finish(reason or "провал без названной причины", status="failed",
+                  task_id=task_id)
+
+
+def cancel(reason="", task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        if t["status"] in TERMINAL:
+            return {"ok": False, "reason": "задача уже закрыта: " + str(t["status"]),
+                    "task": _copy(t)}
+        rep = _report(t, "cancelled", str(reason or "отменена пользователем"))
+        _save(st)
+        return {"ok": True, "report": rep, "task": _copy(t)}
+
+
+def pause(note="", task_id=None):
+    """Пауза с чекпоинтом: шаг и заметка остаются, рестарт не страшен (4.8)."""
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        if t["status"] in TERMINAL:
+            return {"ok": False, "reason": "задача закрыта, пауза не нужна"}
+        t["pause_note"] = str(note or "")[:200]
+        t["status"] = "paused"
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t), "checkpoint": checkpoint_of(t)}
+
+
+def wait_input(question="", task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        if t["status"] in TERMINAL:
+            return {"ok": False, "reason": "задача закрыта"}
+        t["pause_note"] = str(question or "")[:200]
+        t["status"] = "waiting_input"
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t)}
+
+
+def resume(task_id=None):
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        if t["status"] in TERMINAL:
+            return {"ok": False, "reason": "задача закрыта: " + str(t["status"])}
+        t["status"] = "in_work"
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t), "checkpoint": checkpoint_of(t)}
+
+
+def checkpoint_of(task):
+    idx = None
+    for i, s in enumerate(task["steps"]):
+        if s["status"] in ("current", "failed"):
+            idx = i
+            break
+    return {
+        "step_index": idx,
+        "steps": [s["status"] for s in task.get("steps", [])],
+        "note": task.get("pause_note"),
+    }
+
+
+def draft(goal, parent_msg=None):
+    """«Надо бы…» — черновик в инбокс, не в работу (4.7). Лимит инбокса — 5."""
+    with _LOCK:
+        st = _load()
+        if len(st["drafts"]) >= DRAFT_LIMIT:
+            return {"ok": False,
+                    "reason": "инбокс черновиков полон (%d), сначала разбери: %s" % (
+                        DRAFT_LIMIT, ", ".join(str(d.get("id")) for d in st["drafts"]))}
+        d = {
+            "id": _new_id(st, "d"),
+            "goal": str(goal or "").strip(),
+            "status": "draft",
+            "steps": [],
+            "artifacts": [],
+            "report": None,
+            "parent_msg": parent_msg,
+            "created": _now(),
+            "updated": _now(),
+            "pause_note": None,
+        }
+        st["drafts"].append(d)
+        _save(st)
+        return {"ok": True, "draft": _copy(d), "inbox": len(st["drafts"])}
+
+
+def drafts():
+    with _LOCK:
+        return [_copy(d) for d in _load()["drafts"]]
+
+
+def take_draft(draft_id, steps=None):
+    """«Взять в работу?» — да: черновик покидает инбокс и становится задачей."""
+    with _LOCK:
+        st = _load()
+        d = _find_draft(st, draft_id)
+        if d is None:
+            return {"ok": False, "reason": "черновика нет: " + str(draft_id)}
+        st["drafts"].remove(d)
+        _save(st)   # черновик ушёл из инбокса ещё до старта — обрыв не потеряет
+        res = start(d["goal"], steps or ["сделать"], parent_msg=d.get("parent_msg"))
+        if res.get("ok"):
+            st2 = _load()
+            t = _by_id(st2, res["task"]["id"])
+            if t is not None:
+                t["from_draft"] = draft_id
+                _save(st2)
+                res["task"] = _copy(t)
+        return res
+
+
+def drop_draft(draft_id):
+    with _LOCK:
+        st = _load()
+        d = _find_draft(st, draft_id)
+        if d is None:
+            return {"ok": False, "reason": "черновика нет: " + str(draft_id)}
+        st["drafts"].remove(d)
+        _save(st)
+        return {"ok": True, "dropped": draft_id}
+
+
+def progress_line_of(task):
+    """Одна строка о задаче — для эфира и контекста (бюджет, раздел 7)."""
+    if not task:
+        return ""
+    n = len(task["steps"])
+    if not n:
+        return "задача %s: шагов нет" % task["id"]
+    done = sum(1 for s in task["steps"] if s["status"] == "done")
+    cur = None
+    for s in task["steps"]:
+        if s["status"] == "current":
+            cur = s["name"]
+            break
+    for s in task["steps"]:
+        if s["status"] == "failed":
+            cur = s["name"] + " (провален)"
+            break
+    if cur:
+        return "задача %s: шаг %d/%d — %s" % (task["id"], done + 1, n, cur)
+    return "задача %s: шаги %d/%d, жду отчёта" % (task["id"], done, n)
+
+
+def progress_line():
+    with _LOCK:
+        return progress_line_of(_find_active(_load()))
+
+
+def snapshot_for_context():
+    """Контексту мозга — ровно 3 поля: задача, цель, шаг (бюджет 320)."""
+    with _LOCK:
+        t = _find_active(_load())
+        if t is None:
+            return {}
+        idx = None
+        for i, s in enumerate(t["steps"]):
+            if s["status"] in ("current", "failed"):
+                idx = i
+                break
+        if idx is not None:
+            step = "%d/%d %s" % (idx + 1, len(t["steps"]), t["steps"][idx]["name"])
+        elif t["steps"] and all(s["status"] == "done" for s in t["steps"]):
+            step = "шаги закрыты, нужен отчёт"
+        else:
+            step = ""
+        return {"task": t["id"], "goal": t["goal"], "step": step}
+
+
+def stale_minutes():
+    """Сколько минут активная задача без движения — для авто-напоминания (4.3)."""
+    with _LOCK:
+        t = _find_active(_load())
+        if t is None:
+            return None
+        try:
+            updated = datetime.fromisoformat(str(t.get("updated")))
+            return (datetime.now() - updated).total_seconds() / 60.0
+        except Exception:
+            return None

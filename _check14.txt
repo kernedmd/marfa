@@ -1,0 +1,11 @@
+........................F..................                              [100%]
+================================== FAILURES ===================================
+_________________ test_tasks_write_progress_into_live_dialog __________________
+tests\test_dialog_k58.py:128: in test_tasks_write_progress_into_live_dialog
+    assert tasks.step_done("тест-задача-к58", "шаг раз") is True
+E   assert {'ok': False, 'reason': "индекс шага не число: 'тест-задача-к58'"} is True
+E    +  where {'ok': False, 'reason': "индекс шага не число: 'тест-задача-к58'"} = <function step_done at 0x0000013E1F1F9C60>('тест-задача-к58', 'шаг раз')
+E    +    where <function step_done at 0x0000013E1F1F9C60> = <module 'core.tasks' from 'C:\\Marfa\\core\\tasks.py'>.step_done
+=========================== short test summary info ===========================
+FAILED tests/test_dialog_k58.py::test_tasks_write_progress_into_live_dialog
+1 failed, 42 passed in 127.95s (0:02:07)

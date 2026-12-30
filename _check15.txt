@@ -1,0 +1,5 @@
+......
+!!!!!!!!!!!!!!!!!!!!!!!!!!!!!! KeyboardInterrupt !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+C:\Users\User\AppData\Local\Programs\Python\Python311\Lib\socket.py:499: KeyboardInterrupt
+(to show a full traceback on KeyboardInterrupt use --full-trace)
+6 passed in 87.96s (0:01:27)

@@ -1,0 +1,178 @@
+===== тест целиком =====
+def test_tasks_write_progress_into_live_dialog():
+    c = _client()
+    try:
+        c.post("/api/chat", json={"text": "живой диалог для задач",
+                                  "session": "test_k58_e"})
+        from core import tasks
+        card = tasks.start("тест-задача-к58", ["шаг раз", "шаг два"])
+        assert isinstance(card, dict)
+        turns = c.get("/api/dialog/test_k58_e").get_json()["turns"]
+        prog = [t for t in turns if t.get("тип") == "прогресс"]
+        assert prog and "тест-задача-к58" in prog[0]["задача"], turns
+        assert "начата" in prog[0]["text"]
+        assert tasks.step_done("тест-задача-к58", "шаг раз") is True
+        assert tasks.finish("тест-задача-к58", "проверка моста") is not None
+        turns2 = c.get("/api/dialog/test_k58_e").get_json()["turns"]
+        progs = [t["text"] for t in turns2 if t.get("тип") == "прогресс"]
+        assert any("шаг «шаг раз» готов" in x for x in progs), progs
+        assert any("закрыта" in x for x in progs), progs
+    finally:
+        _cleanup("test_k58_e")
+
+
+def test_api_tasks_cards():
+    c = _client()
+    from core import tasks
+    try:
+        tasks.start("карточка-к58", ["шаг"])
+        r = c.get("/api/tasks")
+        d = r.get_json()
+        names = [str(z.get("название")) for z in d.get("задачи", [])]
+        assert "карточка-к58" in names, d
+    finally:
+        tasks.finish("карточка-к58", "уборка за тестом")
+
+
+def test_api_selfbuild_state():
+    c = _client()
+    r = c.get("/api/selfbuild")
+    d = r.get_json()
+    assert d.get("жива") is True, d
+    assert isinstance(d.get("щадящий_режим"), bool), d
+
+
+def test_chat_page_served_patched():
+    c = _client()
+    html = c.get("/chat").get_data(as_text=True)
+    for key in ("function decorateMsg", "reply-chip", "tasks-btn",
+                "body.reply_to", ".mnum {", "addProgressCard"):
+        assert key in html, key
+
+===== tasks.step_done =====
+def step_done(index, note="", artifact=None, task_id=None):
+    """Закрыть шаг. Пишется в файл сразу — до тяжёлого действия (раздел 7)."""
+    with _LOCK:
+        st = _load()
+        t = _target(st, task_id)
+        if t is None:
+            return {"ok": False, "reason": "активной задачи нет"}
+        idx, err = _step_index_guard(t, index)
+        if err:
+            return {"ok": False, "reason": err}
+        s = t["steps"][idx]
+        s["status"] = "done"
+        s["note"] = str(note or "")[:200]
+        if artifact:
+            t["artifacts"].append(str(artifact))
+        for j in range(idx + 1, len(t["steps"])):
+            if t["steps"][j]["status"] == "pending":
+                t["steps"][j]["status"] = "current"
+                break
+        t["updated"] = _now()
+        _save(st)
+        return {"ok": True, "task": _copy(t), "progress": progress_line_of(t)}
+
+===== tasks._find / поиск по имени =====
+---- _find_active ----
+def _find_active(state):
+    for t in state["tasks"]:
+        if t.get("status") in ACTIVE:
+            return t
+    return None
+
+---- _find_draft ----
+def _find_draft(state, did):
+    for d in state["drafts"]:
+        if d.get("id") == did:
+            return d
+    return None
+
+---- активная ----
+def активная():
+    """Активная задача — родным движком (копия словаря или None).
+    Имя оставлено кругом 59: его зовут агент, панель и тесты."""
+    return active()
+
+===== DialogStore.__init__ =====
+    def __init__(self, data_dir: Optional[Path] = None) -> None:
+        self.dir = Path(data_dir) if data_dir else config.DATA_DIR / "dialog"
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.RLock()
+
+===== Memory._now =====
+    def _now(self) -> float:
+        return time.time()
+
+===== Memory.recent =====
+    def recent(self, since_ts: float, limit: int = 5) -> list[dict]:
+        """Живые записи, созданные ПОСЛЕ since_ts (Ф4 «что нового»).
+        Свежие — сверху (created_at по убыванию). Битые created_at —
+        мимо: дайджест строится из честных дат, а не из мусора."""
+        out = []
+        for rec in self._records():
+            if not self._alive(rec):
+                continue
+            created = _ts(rec.get("created_at"))
+            if created is not None and created > since_ts:
+                out.append(rec)
+        out.sort(key=lambda r: _ts(r.get("created_at")) or 0.0, reverse=True)
+        return out[:limit]
+
+===== _action_failed =====
+def _action_failed(text: str) -> bool:
+    """Результат действия — честный отказ дома? (круг 66)
+
+    Дом всегда говорит правду о провале узнаваемыми словами (страж,
+    запрет круга 39, меню неизвестного имени, упавший орган). Такой
+    результат — не финал хода: провал едет мозгу в уколе, и тот ищет
+    другой путь. Успех («Готово: ...») и простой текст — мимо.
+    """
+    return bool(_FAIL_RE.search(str(text or "")))
+
+===== _NO_ARG_TOOLS =====
+frozenset({'find_ears_script', 'camera', 'restart_ears', 'screenshot', 'self_heal'})
+===== agent.py 640-660 =====
+# сгорал зря. Пусто-аргументное действие без слов — та же пустота,
+# что и пустой ответ: переспрос с уколом, а не результат-мусор.
+# ЛЕЧЕНИЕ 20.12: безаргументные ОРГАНЫ (_NO_ARG_TOOLS выше) — не
+# промах: их пустой args законен, укол для них не звонит вовсе.
+_NUDGE_TOOL = (
+    "\n\n[система: твоя предыдущая попытка позвала инструмент БЕЗ "
+    "аргументов и без слов — так действие не работает. Создатель "
+    "говорит с тобой: ответь ему ТЕКСТОМ (\"answer\"), инструмент — "
+    "только если он ЯВНО просит действие, и с настоящими аргументами. "
+    "ИСКЛЮЧЕНИЕ — инструменты, которым аргументы НЕ нужны: camera, "
+    "self_heal, screenshot, restart_ears, find_ears_script — их зовут "
+    "С ПУСТЫМ args, это законно и работает.]"
+)
+
+# ОБЕРЕГ «СКАЗКА — ЭТО ТЕКСТ» (день-20, 30.11): живой лог — на «напиши
+# детскую сказку» мозг ТРИ раза звал sozday_instrument (в манифесте он
+# «создание текста на основе шаблона») и Создатель получал
+# «что подать на вход? дай аргумент template» вместо сказки. Когда
+# Создатель сам сказал «ответь ТЕКСТОМ, не вызывай инструменты» —
+# сказка родилась за одну генерацию. Творческая просьба исполняется
+# СЛОВАМИ: первая попытка — укол, вторая — слова без инструмента,
+===== agent.py 2220-2240 (camera) =====
+                or low.startswith("посмотри на меня")
+                or low.startswith("посмотри на нас")
+                or low.startswith("посмотри веб-камерой")
+                or low.startswith("посмотри в веб-камер")
+                or low.startswith("посмотри в камер")
+                or low.startswith("глянь в камер")
+                or low.startswith("глянь в веб-камер")
+                or low.startswith("что ты видишь в камер")
+                or low.startswith("что видишь в камер")
+                or low.startswith("что в кадре камеры")):
+            return Reply(eyes.describe_camera_text(), "python", "camera")
+        # Ф1 «зрительная память Создателя» (23.11): камера увидела
+        # мужчину в полосатой футболке — Илья ждёт, что дом ЗАПОМНИТ.
+        # «запомни меня» — кадр в память (файл + RAG), «узнай меня» —
+        # свежий кадр против сохранённого описания; мозг молчит
+        if lowq in ("запомни меня", "запомни, как я выгляжу",
+                    "запомни как я выгляжу", "запомни моё лицо",
+                    "запомни мое лицо"):
+            return Reply(eyes.remember_creator(memory=self.memory),
+                         "python", "face_remember")
+        if lowq in ("узнай меня", "узнаёшь меня", "узнаешь меня",

@@ -1,0 +1,76 @@
+{
+ "ts": "2026-12-13 23:26:34",
+ "description": "",
+ "active_window": "Марфа",
+ "elements": [
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    112,
+    257,
+    135
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    190,
+    257,
+    213
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    296,
+    257,
+    319
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    423,
+    257,
+    446
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    620,
+    257,
+    643
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    664,
+    257,
+    687
+   ],
+   "confidence": 0.9
+  }
+ ],
+ "screen_size": [
+  1920,
+  1080
+ ],
+ "frame_size": [
+  1280,
+  720
+ ],
+ "png": "screen_20261213_232634.png"
+}

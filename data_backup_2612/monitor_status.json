@@ -1,0 +1,10 @@
+{
+ "ts": "2026-11-17T01:43:31",
+ "used_gb": 35.65,
+ "total_gb": 63.9,
+ "pct": 55.8,
+ "level": "OK",
+ "warn_pct": 85,
+ "crit_pct": 92,
+ "budget_plan_gb": 44
+}

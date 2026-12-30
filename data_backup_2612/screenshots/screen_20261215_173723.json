@@ -1,0 +1,76 @@
+{
+ "ts": "2026-12-15 17:37:23",
+ "description": "",
+ "active_window": "",
+ "elements": [
+  {
+   "type": "input",
+   "bbox": [
+    500,
+    200,
+    570,
+    220
+   ],
+   "confidence": 0.8
+  },
+  {
+   "type": "button",
+   "bbox": [
+    400,
+    100,
+    450,
+    120
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    300,
+    100,
+    350,
+    120
+   ],
+   "confidence": 0.7
+  },
+  {
+   "type": "link",
+   "bbox": [
+    200,
+    100,
+    250,
+    120
+   ],
+   "confidence": 0.6
+  },
+  {
+   "type": "icon",
+   "bbox": [
+    100,
+    100,
+    150,
+    120
+   ],
+   "confidence": 0.8
+  },
+  {
+   "type": "menu",
+   "bbox": [
+    100,
+    100,
+    150,
+    120
+   ],
+   "confidence": 0.9
+  }
+ ],
+ "screen_size": [
+  1920,
+  1080
+ ],
+ "frame_size": [
+  1280,
+  720
+ ],
+ "png": "screen_20261215_173723.png"
+}

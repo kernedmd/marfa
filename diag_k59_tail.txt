@@ -1,0 +1,165 @@
+736:     """КРУГ 59: одно настоящее рабочее дело дома над собой.
+737: 
+738:     Расписание Ф75 зовёт каждые 15 минут (job «selfbuild-work»); лимиты
+739:     — can_work. Находки -> уроки (до трёх за дело), очередь дел
+740:     (data/selfbuild_queue.json), Traceback/мёртвый орган -> досье
+741:     Создателю, живой доклад в диалог (раз в час). Бед не нашла —
+742:     честная тихая телеметрия, без спама уроками.
+743:     """
+744:     now = now or datetime.now()
+745:     ok, why = can_work(now, data_dir)
+746:     if not ok:
+747:         return "тихо: " + why
+748:     st = load_state(data_dir)
+749:     i = int(st.get("аспект_офсет") or 0) % len(_АСПЕКТЫ)
+750:     аспект = _АСПЕКТЫ[i]
+751:     st["аспект_офсет"] = i + 1
+752:     save_state(st, data_dir)
+753:     находки = _аспект_дело(аспект, data_dir, logs_dir, now)
+754:     уроков = 0
+755:     for н in находки[:5]:
+756:         _queue_add(н, data_dir)
+757:         if "Traceback" in н or "орган болен" in н:
+758:             _propose(н.split(":")[0][:60], _досье_на_беду(н), data_dir)
+759:     if находки:
+760:         for н in находки[:3]:
+761:             write_lesson("самостройка-работа", аспект + ": " + str(н)[:200],
+762:                          data_dir)
+763:             уроков += 1
+764:         log_event("работа", goal=аспект,
+765:                   detail="; ".join(str(x) for x in находки)[:300],
+766:                   result="уроков: %d" % уроков, logs_dir=logs_dir)
+767:         _сказать_создателю(
+768:             "Самостройка (%s): %s. Уроки записала, дело взяла в работу."
+769:             % (аспект, "; ".join(str(x) for x in находки)[:220]),
+770:             data_dir, now)
+771:     else:
+772:         log_event("работа", goal=аспект, detail="бед не нашла",
+773:                   result="чисто", logs_dir=logs_dir)
+774:     # КРУГ 59/продолжение: автоправка — одно настоящее дело за тик.
+775:     # Верхнее открытое дело с явным .py -> полный конвейер ремонта:
+776:     # make_patch -> self_apply (бэкап, старт-проверка, тесты,
+777:     # автоОткат — броня живёт в самом конвейере). Без резолюции
+778:     # самовнедрения — честный журнал: ждёт Создателя.
+779:     if st.get("автоправка"):
+780:         from core import repair as _repair
+781:         дело = claim_top_weak_spot(data_dir)
+782:         if дело is None:
+783:             log_event("самоправка", detail="очередь дел пуста",
+784:                       result="дел нет", logs_dir=logs_dir)
+785:         else:
+786:             находка = str(дело.get("находка") or "")
+787:             цель = находка.split(":")[0].strip().replace("\\", "/")
+788:             if not цель.endswith(".py") or "/" not in цель:
+789:                 log_event("самоправка",
+790:                           detail="нет явного файла: " + находка[:120],
+791:                           result="пропуск", logs_dir=logs_dir)
+792:             else:
+793:                 _ok, _why = begin_cycle("автоправка: " + находка[:60], цель,
+794:                                         now=now, data_dir=data_dir,
+795:                                         logs_dir=logs_dir)
+796:                 if not _ok:
+797:                     log_event("самоправка", goal=цель,
+798:                               detail="контур отказал: " + str(_why),
+799:                               result="пропуск", logs_dir=logs_dir)
+800:                 elif _repair.self_write_resolution() is None:
+801:                     log_event("самоправка", goal=цель,
+802:                               detail="нет резолюции самовнедрения",
+803:                               result="ждёт Создателя", logs_dir=logs_dir)
+804:                 else:
+805:                     _rep = _repair.make_patch(цель, находка)
+806:                     _число = ""
+807:                     _i = _rep.find("патч №")
+808:                     if _i >= 0:
+809:                         for _ch in _rep[_i + 6:]:
+810:                             if _ch.isdigit():
+811:                                 _число += _ch
+812:                             elif _число:
+813:                                 break
+814:                     if not _число:
+815:                         log_event("самоправка", goal=цель,
+816:                                   detail="патч не вышел: " + _rep[:200],
+817:                                   result="брак", logs_dir=logs_dir)
+818:                     else:
+819:                         _итог = _repair.self_apply(int(_число))
+820:                         _успех = "ВНЕДРЁН" in _итог
+821:                         log_event("самоправка", goal=цель,
+822:                                   detail=_rep[:200], result=_итог[:200],
+823:                                   logs_dir=logs_dir)
+824:                         diary_line(("автоправка: " + цель + " — сделано")
+825:                                    if _успех else
+826:                                    ("автоправка не взлетела: " + цель +
+827:                                     " — " + _rep[:100]),
+828:                                    now, data_dir)
+829:                         if _успех:
+830:                             close_weak_spot(дело.get("id"), "починено",
+831:                                             data_dir=data_dir)
+832:     register_work(now, data_dir)
+833:     return "%s: находок %d, уроков %d" % (аспект, len(находки), уроков)
+834: 
+835: 
+836: def audit(now=None, data_dir=None, logs_dir=None, батарея=True):
+837:     """КРУГ 59: утренний аудит дома — все органы, все логи, батарея.
+838: 
+839:     Ежедневно в 09:15 (job «self-audit»). Дом честно рассказывает
+840:     Создателю, в каком состоянии находится, серьёзное кладёт в досье.
+841:     Стоп-слово честно останавливает и аудит; тихий час для 09:15 не
+842:     случается, но проверка остаётся (закон есть закон). батарея=False —
+843:     прогон тестов пропустить (так зовут из тестов, чтобы не плодить
+844:     вложенные прогоны).
+845:     """
+846:     now = now or datetime.now()
+847:     st = load_state(data_dir)
+848:     if st.get("стоп"):
+849:         return "тихо: стоп-слово"
+850:     if quiet_now(now):
+851:         return "тихо: тихий час"
+852:     находки = []
+853:     органов = 0
+854:     больных = 0
+855:     try:
+856:         import ast as _ast
+857:         for папка in ("core", "web", "sensors", "evolution"):
+858:             корень = HOME / папка
+859:             if not корень.exists():
+860:                 continue
+861:             for п in sorted(корень.glob("*.py")):
+862:                 органов += 1
+863:                 try:
+864:                     _ast.parse(п.read_bytes())
+865:                 except SyntaxError as e:
+866:                     больных += 1
+867:                     находки.append("орган болен: %s/%s — %s"
+868:                                    % (папка, п.name, str(e)[:140]))
+869:                 except OSError:
+870:                     pass
+871:     except Exception:
+872:         pass
+873:     логов = 0
+874:     try:
+875:         for п in sorted((HOME / "logs").glob("*.log"),
+876:                         key=lambda x: x.stat().st_mtime, reverse=True)[:15]:
+877:             if "_repair_" in п.name:
+878:                 continue
+879:             логов += 1
+880:             try:
+881:                 for с in п.read_text(encoding="utf-8",
+882:                                      errors="replace").splitlines()[-60:]:
+883:                     с = с.strip()
+884:                     if any(м in с for м in _ПЛОХИЕ_МАРКЕРЫ) and 0 < len(с) < 300:
+885:                         находки.append("%s: %s" % (п.name, с[:200]))
+886:             except OSError:
+887:                 pass
+888:             if len(находки) >= 25:
+889:                 break
+890:     except Exception:
+891:         pass
+892:     батарея_строка = "батарея: pytest не найден — прогон пропущен"
+893:     if батарея:
+894:         try:
+895:             import subprocess as _sp
+896:             import sys as _sys
+897:             r = _sp.run([_sys.executable, "-m", "pytest", "tests", "-q",
+898:                          "--no-header"],
+899:                         cwd=str(HOME), capture_output=True, text=True, timeout=600)
+900:             if "No module named pytest" in (r.stderr or ""):

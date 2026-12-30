@@ -1,0 +1,24 @@
+{
+ "круг": 62,
+ "формат": "Ф75-2",
+ "время": "2026-12-24 02:59:56",
+ "патч": "0008",
+ "файлы": [
+  {
+   "путь": "web/app.py"
+  },
+  {
+   "путь": "web/templates/chat.html"
+  },
+  {
+   "путь": "core/tasks.py"
+  }
+ ],
+ "музей": [
+  {
+   "путь": "tests/test_sb_button_k62.py",
+   "куда": "tests/test_sb_button_k62.py"
+  }
+ ],
+ "откат": "python marfa_repair_16.py --rollback-62"
+}

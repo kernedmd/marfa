@@ -1,0 +1,76 @@
+{
+ "ts": "2026-12-14 10:54:22",
+ "description": "",
+ "active_window": "",
+ "elements": [
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    135,
+    222,
+    154
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    220,
+    222,
+    239
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    340,
+    782,
+    444
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    509,
+    511,
+    528
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    614,
+    511,
+    633
+   ],
+   "confidence": 0.9
+  },
+  {
+   "type": "text",
+   "bbox": [
+    13,
+    698,
+    82,
+    717
+   ],
+   "confidence": 0.9
+  }
+ ],
+ "screen_size": [
+  1920,
+  1080
+ ],
+ "frame_size": [
+  1280,
+  720
+ ],
+ "png": "screen_20261214_105422.png"
+}

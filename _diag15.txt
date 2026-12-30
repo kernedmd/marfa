@@ -1,0 +1,954 @@
+===== /api/chat -> _g73_обёртка_чата =====
+                def _g73_обёртка_чата(*аргументы,
+                                     _g73_исходный=_g73_старый,
+                                     **именованные):
+                    try:
+                        _g73_запомнить_кто()
+                    except Exception:
+                        pass
+                    return _g73_исходный(*аргументы, **именованные)
+
+===== /api/chat/stream -> _g73_обёртка_чата =====
+                def _g73_обёртка_чата(*аргументы,
+                                     _g73_исходный=_g73_старый,
+                                     **именованные):
+                    try:
+                        _g73_запомнить_кто()
+                    except Exception:
+                        pass
+                    return _g73_исходный(*аргументы, **именованные)
+
+===== /chat -> chat_page =====
+@app.get("/chat")
+def chat_page():
+    chat_path = Path(__file__).parent / "templates" / "chat.html"
+    return chat_path.read_text(encoding="utf-8")
+
+===== Agent._dispatch =====
+    def _dispatch(self, user_text: str, reply_to=None,
+                  history: Optional[list] = None) -> Reply:
+        """Прежняя главная точка: калитка → пробуждение → рефлексы → мозг."""
+        # РАУНД 3, №6: калитка Создателя — тоже код, и она может споткнуться
+        # (нет .env, битый конфиг). Безопасность важнее, но исключение из
+        # калитки не должно убивать весь чат: урок — архитектору, ход — дальше.
+        # РАУНД 4 (оставлено осознанно): это fail-open — при крахе калитки
+        # кодовое слово уходит дальше по тракту. Выбрана доступность дома;
+        # если Создатель решит иначе — менять на честный отказ здесь.
+        # КРУГ 33 (аудит И., К6): решение сменили на FAIL-CLOSED с
+        # бронёй: если калитка упала, а сообщение НАЧИНАЕТСЯ с заданного
+        # кодового слова — в мозг и в журнал оно не едет (Ф105: мозг не
+        # может выболтать слово, которого не видел). Если слова нет —
+        # крах калитки безвреден, ход живёт (честная деградация).
+        try:
+            hit, gate_reply = creator_gate.check(user_text)
+        except Exception as e:
+            _lesson("калитка-сбой", "%s: %s" % (type(e).__name__, e))
+            try:
+                _cw = creator_gate._codeword()
+            except Exception:
+                _cw = None
+            if _cw and str(user_text or "").lstrip().startswith(_cw):
+                return Reply("калитка Создателя споткнулась (мой сбой, не "
+                             "твой) — команда с кодовым словом не поехала в "
+                             "мозг. Повтори через минуту.", "python",
+                             "creator_gate")
+            hit, gate_reply = False, None
+        if hit:
+            return Reply(gate_reply, "python", "creator_gate")
+        # СОН (23.11): слово Создателя будит организм — как прикосновение.
+        # Рефлексы (быстрые команды) работают и в сонном окне; разговор —
+        # пробуждение. Броня: упавший орган сна не роняет чат — организм
+        # просто считается проснувшимся
+        # КРУГ 33 (аудит И., К4): ВОПРОС о сне и КОМАНДА укладывания не
+        # будят: «ты спишь?» будил организм и отвечал «не сплю» — врал;
+        # «сколько ты не спала» будил и терял честную метрику; «спи» будил
+        # перед укладыванием. Ответ на сон-вопрос — рефлекс ниже (fast).
+        _sleep_q = bool(_SLEEP_QUESTION_RE.search(user_text)) \
+            and not bool(_SLEEP_BED_RE.match(user_text or ""))
+        # голое «спи»/«ложись спать» — тоже без пробуждения: будить перед
+        # укладыванием — тряска состояния (КРУГ 33, К4)
+        _skip_wake = _sleep_q or bool(_SLEEP_BED_RE.match(user_text or ""))
+        if not _skip_wake:
+            try:
+                sleep.wake_on_message()
+            except Exception:
+                pass
+        # КРУГ59: стоп-слово задач — мгновенно, без мозга (самостройку
+        # обслуживает блок круга 57 выше — не дублирую)
+        try:
+            from core import tasks as _k59_tk
+            _k59_t = " ".join(str(user_text or "").lower().split())
+            if _k59_t.startswith(("стоп задача", "отмени задачу",
+                                  "отмени задачи")):
+                return Reply(_k59_tk.cancel_active("слово Создателя"),
+                             "python", "круг59-стоп-задача")
+        except Exception as e:
+            _lesson("круг59-стоп-слова", "%s: %s" % (type(e).__name__, e))
+
+        # ПУТЬ 3 «АРХИТЕКТУРНАЯ АВТОНОМИЯ» (ТЗ Создателя 14.12, Этап 4):
+        # жёсткий перехватчик ДО рефлексов и ДО мозга — код решает и код
+        # исполняет, никаких вероятностных решений в критических точках.
+        # Порядок закона ТЗ: точные триггеры interceptor_map.json (карта
+        # Создателя выше классификатора) -> classify() -> route(). Промах
+        # или крах перехватчика — честный урок, ход едет прежним трактом
+        # (fail-open, как у калитки: доступность дома прежде запертости).
+        # Разговор (conversation) возвращается (None, None) мгновенно и
+        # едет в мозг без задержек (приёмка ТЗ).
+        try:
+            from core import interceptor as _path3
+            _p3_tool, _p3_args = _path3.try_intercept(user_text)
+            if _p3_tool is not None:
+                progress.stage("перехватчик: %s" % _p3_tool)
+                return Reply(_path3.execute(_p3_tool, _p3_args or {}),
+                             "python", _p3_tool)
+        except Exception as e:
+            _lesson("перехватчик-упал", "%s: %s" % (type(e).__name__, e))
+        # Раунд 3, №4: быстрые команды зовут сенсоры, доктора, библиотекаря,
+        # память и руки — любой из них может упасть. Крах быстрой команды
+        # не должен ронять чат: урок летит архитектору, ответ говорит мозг
+        # (медленнее, но живо) — так же, как «вычисли» прозрачно падает в мозг.
+        # РАУНД 4 №1-2: именно эта броня ПРЯТАЛА два мёртвых рефлекса
+        # (UnboundLocalError выглядел как «сенсор упал»). Урок теперь
+        # несёт имя команды — чтобы такое было видно в журнале сразу.
+        try:
+            fast = self._fast(user_text)
+        except Exception as e:
+            _lesson("быстрая-упала", "%s: %s | команда: %.80s"
+                    % (type(e).__name__, e, user_text))
+            fast = None
+        if fast is not None:
+            return fast
+        # Ф180 «ПОДРОБНЕЕ — МАРШРУТ» (круг 29, хвост живого лога дня-16:
+        # «более подробней» — «Вернитесь к предыдущему сообщению…» —
+        # закон Ф165 стоял в промпте ВЕСЬ круг и мозг нарушал его
+        # живьём; правило в промпте — просьба, маршрут в коде — закон,
+        # урок круга 22 работает и здесь). Голое «подробнее» (без темы)
+        # — дом сам кладёт прошлый ответ в ход: отсылать Создателя
+        # назад неоткуда. С темой («подробнее про X») — мозгу как было:
+        # тема в сообщении, история в контексте. Прошлого ответа нет —
+        # проход без изменений: мозг ответит честно, что раскрывать
+        # нечего. Ключ памяти ответов — ПРЕОБРАЗОВАННЫЙ текст: два голых
+        # «подробнее» после РАЗНЫХ ответов — два разных ключа (голый
+        # ключ отравил бы чужим воспоминанием).
+        try:
+            # КРУГ 33 (аудит И., К2): проверка и с снятым именем —
+            # «Марфа, подробнее» доезжает до маршрута Ф180 как и голое
+            _more = (_wants_more_detail(user_text)
+                     or _wants_more_detail(_without_wake_name(user_text)))
+        except Exception:
+            _more = False
+        if _more:
+            _prev_ans = _last_assistant_text(history)
+            if _prev_ans:
+                # КРУГ 41 (№481): цитата живёт в резерве слов Создателя
+                # (USER_TEXT_RESERVE_TOKENS*2 символов); прежние 1500
+                # симв (~750 оценки) раздували сообщение хода над законом.
+                _quote_cap = int(config.USER_TEXT_RESERVE_TOKENS
+                                 * config.CHARS_PER_TOKEN_EST)
+                _cut = len(_prev_ans) > _quote_cap
+                user_text = (
+                    "Раскрой свой предыдущий ответ полнее и глубже, своими "
+                    "словами — Создатель попросил подробнее. Не отсылай его "
+                    "к прошлому сообщению, вот он целиком: «%s»%s"
+                    % (_prev_ans[:_quote_cap],
+                       "» (цитата обрезана бюджетом хода — ответ был длиннее)"
+                       if _cut else "»"))
+        # Ф41 ПАМЯТЬ ОТВЕТОВ (день-9): повторный вопрос — Марфа помнит,
+        # что отвечала, и отвечает мгновенно; честность — в первой строке
+        # («Помню — уже отвечала…»), свежесть — TTL. Мозг не платит второй
+        # раз за тот же вопрос. Броня: упавшая память не роняет ход —
+        # вопрос честно уходит мозгу.
+        # КРУГ 33 (аудит И., К11/С31): ключ — ПРЕОБРАЗОВАННЫЙ текст был
+        # до трансформации Ф180, теперь он честен и к кэшу приходят только
+        # полноценные вопросы: «да», «а сейчас?», «продолжай» и голое
+        # «подробнее» мимо кэша — прошлый ответ не воспроизводится в
+        # чужом контексте, а два длинных ответа с общим началом больше
+        # не дают один ключ (коллизия [:1500] ушла вместе с ней)
+        _cache_key = _cache_key_for(user_text)
+        try:
+            remembered = (answercache.lookup(_cache_key)
+                          if _cache_key else None)
+        except Exception as e:
+            _lesson("память-ответов-упала", "%s: %s" % (type(e).__name__, e))
+            remembered = None
+        if remembered is not None:
+            return Reply(remembered, "answercache", "answercache")
+        # эфир: быстрые команды мгновенны, а вот мозговой трек — долгий;
+        # чат обязан видеть, ЧТО происходит, пока он идёт (не молчать)
+        # КРУГ59: деловая просьба Создателя -> задача; дом работает, а не ждёт
+        try:
+            from core import tasks as _k59_tasks
+            _k59_req = _k59_tasks.maybe_take_request(user_text)
+            if _k59_req:
+                user_text = _k59_req["prompt"]
+        except Exception as e:
+            _lesson("круг59-задача-не-встала", "%s: %s" % (type(e).__name__, e))
+
+        progress.stage("собираю контекст: доктрина, воспоминания, состояние дома…")
+        try:
+            system_extra = self._static_system()
+        except ValueError as e:
+            import traceback; traceback.print_exc()
+            msg = str(e)
+            if "too many values to unpack" in msg or "not enough values" in msg:
+                # это не закон контекста, а сбой распаковки — не врём про бюджет
+                _lesson("промпт-сбой", "%s: %s" % (type(e).__name__, msg))
+                return Reply("сбой сборки промпта: %s: %s — скажи архитектору"
+                             % (type(e).__name__, msg), "fallback", None)
+            # Закон контекста (H8 раунда 2): ядро+доктрина не влезают в
+            # бюджет — это ЗАКОН дома, а не сбой сенсора. Доктрина нерушима:
+            # отвечать без неё мозг не будет, честный отказ + зов архитектору
+            _lesson("контекст-чп", msg)
+            return Reply("промпт не влез в закон дома (%d ток) — скажи "
+                         "архитектору, вот что вышло: %s"
+                         % (config.PROMPT_BUDGET_TOKENS, e), "fallback", None)
+        except Exception as e:
+            # Раунд 3, №10: прочий крах контекста (сенсор, RAG, клиент) —
+            # не крах хода и не «мозг недоступен». Едем на статичном ядре.
+            #
+            # РАУНД 4 №11: запасной вызов стоял ВНЕ брони. Если падал
+            # именно identity.manifest_slim() внутри ядра — второй вызов
+            # падал так же, уже без защиты → 500 панели. «Ядро упасть не
+            # может» — предположение, а не гарантия. Теперь две ступени
+            # отката, обе под бронёй; последний рубеж — текст в коде.
+            _lesson("контекст-сбой", "%s: %s" % (type(e).__name__, e))
+            try:
+                system_extra = self._static_core()
+            except Exception as e2:
+                _lesson("контекст-сбой", "ядро: %s: %s"
+                        % (type(e2).__name__, e2))
+                system_extra = IDENTITY + "\n\n" + SPEED_LAW + "\n\n" + TONE_LAW
+        # Ф77: состояние и RAG — подвижный хвост хода (в системе им не
+        # место: часы рвали бы KV-кэш префикса каждым ходом)
+        turn_context = ""
+        try:
+            # КРУГ 41 (№481): хвосту нужен размер ЖИВОЙ системы — смета
+            # котла (система+хвост делят один бюджет)
+            turn_context = self._turn_context(user_text,
+                                               system_text=system_extra)
+        except Exception as e:
+            _lesson("контекст-сбой", "хвост хода: %s: %s" % (type(e).__name__, e))
+        progress.stage("мозг думает — кратко и по делу, ответ напечатается живьём…")
+        # МОЗГ v3 «АНТИ-ЭХО»: пустой ответ и дословный повтор прошлого
+        # переспрашиваются ОДИН раз с уколом; эхо и после укола — честное
+        # признание, а не выдача повтора за ответ (урок живого лога 23.11).
+        # РАУНД 4 №15: сверяем с ДВУМЯ последними ответами — цикл A→B→A
+        # проходил насквозь, потому что сверка видела только B.
+        # Ф164 (круг 26): окно ТРИ (цикл A→B→C→A из живого лога дня-15 —
+        # между «У меня нет инструмента…» дважды стояли «почини что?»)
+        # и в том же окне — ПОПУГАЙ ШАБЛОНОВ: шпаргалка дома, скопированная
+        # мозгом из контекста, не ответ Создателю и не эхо себя — свой
+        # укол и своё честное признание.
+        recent_answers = _assistant_texts(history, 3)
+        decision = None
+        ans: str = ""
+        nudge = ""
+        for _attempt in (1, 2):
+            try:
+                # Ф160 (круг 42, №485): марка [голосом] — и на ТЕКУЩЕМ ходе.
+                # Прежде марка жила только в истории: мозг видел «[голосом]»
+                # у прошлых ходов и голый текст у себя под носом — закон
+                # сырого голоса обязан знать, ЧТО он читает. Формат — один
+                # на дом: dialog._VOICE_MARK (как у истории).
+                decision = self.brain.ask_json(
+                    (dialog._VOICE_MARK if getattr(self, "_turn_voice", False) else "") + user_text + nudge,
+                    system_extra=system_extra,
+                    history=history,
+                    # Ф186 «РЕЖИМЫ РЕЧИ»: бюджет и сэмплинг — от режима
+                    # (точный = закон дома: 320 ток, характер доктрины)
+                    max_tokens=speechmode.gen_tokens(
+                        config.BRAIN_ANSWER_TOKENS),
+                    on_text=progress.preview,
+                    turn_context=turn_context,
+                    sampling=speechmode.sampling())
+            except Exception as e:
+                _lesson("мозг-недоступен", str(e))
+                # Урок переписки 22.11: голое «timed out» Создатель читает как
+                # поломку. Чаще это медленный Pascal-мозг, честно думающий
+                # над длинным ответом, — говорим это человеческим языком.
+                # Урок дня-8 (23.11): «WinError 10061» — вторая болезнь:
+                # сервер мозга НЕ СЛУШАЕТ порт (выключен/грузится/команда
+                # старта отвергнута) — лечение другое, и оно в подсказке.
+                note = ""
+                if "timed out" in str(e).lower():
+                    note = (" — думал дольше %d сек и не успел. Это не поломка: ""мозг честно работает, просто медленно. Спроси "
+                            "покороче или повтори через минуту"
+                            % config.BRAIN_TIMEOUT_SEC)
+                elif is_refusal(str(e)):
+                    note = (" — сервер мозга не отвечает на порту (соединение "
+                            "отклонено): мозг выключен, грузится или его команду "
+                            "старта отвергла сборка. Лечение: кнопка "
+                            "scripts\\92_brain_fix.bat — чинит команду и поднимает "
+                            "мозг; живость покажет карточка «Мозг» на панели")
+                # Ф94 «ДЕЖУРНЫЙ РЕЖИМ» (круг 17, открытый вопрос №3 из
+                # СТАТУСА): третья ступень fallback. Мозг мёртв — дом
+                # НЕ гаснет: рефлексы не зовут его по построению, и
+                # Создатель обязан это ЗНАТЬ из самого сбоя, а не
+                # выяснять вслепую. Витрина — имена из identity
+                # (источник один; якорь сверяет их с манифестом).
+                _plain = [n for n in identity.duty_names() if "<" not in n]
+                duty = (" Дежурный режим: рефлексы дома живы без мозга — "
+                        + ", ".join(_plain[:6])
+                        + "… скажи «что ты можешь без мозга» — покажу "
+                          "витрину целиком.")
+                return Reply("мозг недоступен: " + str(e) + note + duty,"fallback", None)
+            # РАУНД 4 №10: decision не-словарём (None, список, строка)
+            # уезжал в чат сырым str(decision) — Создатель видел «None».
+            # Брак формата лечится как пустота: укол, потом честный сбой.
+            if not isinstance(decision, dict):
+                _lesson("мозг-не-формат", "ответ не словарь: %.120s"
+                        % (str(decision),))
+                decision = {}
+            if isinstance(decision.get("action"), dict):
+                # МАРШРУТ ДЕЙСТВИЯ v2 «ответ не выбрасываем» (23.11, ночь —
+                # техническая мысль Создателя: «она пишет ответ, но в чат
+                # приходит эхо вызова — возможно, нормальный ответ не
+                # дошёл»). Прежний маршрут молча выбрасывал answer, если
+                # мозг дал ответ И действие вместе: Создатель видел
+                # только результат инструмента. Теперь — ОБА: сначала
+                # слова Марфы, потом сделанное. Штамп токенов — тоже на
+                # этом пути: счёт честен, генерация была
+                raw_ans = decision.get("answer")
+                pre = ("" if raw_ans is None else
+                       (raw_ans if isinstance(raw_ans, str) else str(raw_ans))).strip()
+                # РАУНД 4 №9: спасатель ключа работает и здесь. Мозг мог
+                # положить слова под «ответ»/«text» ВМЕСТЕ с действием —
+                # раньше они терялись (Ф83 читал алиасы только на пути
+                # чистого ответа). «Ответ не выбрасываем» — до конца.
+                if not pre:
+                    pre = _salvage_answer(decision, allow_with_action=True)
+                    if pre:
+                        _lesson("мозг-не-тот-ключ",
+                                "прочитал под чужим ключом (с действием): %.120s"
+                                % (getattr(self.brain, "last_raw", "") or ""))
+                # Ф80: пусто-аргументное действие БЕЗ слов — не действие,
+                # а промах («баланс: ОК» живого лога): один переспрос
+                # с уколом, повторный промах — честный результат
+                if (not pre and _attempt == 1
+                        and _action_is_empty(decision["action"])):
+                    _lesson("инструмент-без-аргументов",
+                            "мозг позвал: %r" % (decision["action"],))
+                    nudge = _NUDGE_TOOL
+                    continue
+                # ОБЕРЕГ «СКАЗКА — ЭТО ТЕКСТ» (день-20): творческая просьба
+                # исполняется словами, инструмент не зовётся вовсе. Живой
+                # лог 29–30.11: три сказки ушли в sozday_instrument и
+                # вернулись подсказкой-заглушкой; «ответь ТЕКСТОМ» от
+                # Создателя лечило ход руками — теперь дом лечит сам.
+                if _is_creative(user_text):
+                    if _attempt == 1:
+                        _lesson("сказка-инструментом",
+                                "мозг позвал: %r" % (decision["action"],))
+                        nudge = _NUDGE_CREATIVE
+                        continue
+                    meta_c = self._usage_meta()
+                    return Reply(pre or _CREATIVE_SURRENDER,
+                                 "brain", None, meta=meta_c or None)
+                acted = self._act(decision["action"])
+                if pre:
+                    acted.text = pre + "\n\n" + acted.text
+                meta = self._usage_meta()
+                if meta:
+                    acted.meta = meta
+                # КРУГ66 «ПРОВАЛ — НЕ ФИНАЛ»: страж, запрет или
+                # незнакомое имя отказали — ход не кончается ошибкой
+                # (живой лог №27: «инструменту запрещено:
+                # subprocess.Popen» — и задача умерла). Мозг видит
+                # провал в уколе и ищет ДРУГОЙ путь (fix_ears чинит
+                # уши прямо, без bat-файлов) или честно называет
+                # блокер. Один переспрос; повторный провал — наружу.
+                if _attempt == 1 and _action_failed(acted.text):
+                    _k66_name = str((decision.get("action") or {})
+                                    .get("tool")
+                                    or (decision.get("action") or {})
+                                    .get("name") or "?")
+                    _lesson("действие-не-вышло",
+                            "%s: %.120s" % (_k66_name, acted.text))
+                    nudge = ("\n\n[система: действие «%s» НЕ ВЫШЛО: %s. "
+                             "Задача активна — провал не финал. "
+                             "Если файл не найден — НЕ выдумывай путь: "
+                             "реальные логи дома: logs\\brain_log.jsonl "
+                             "(мозг), logs\\web_panel.log (панель), "
+                             "logs\\hands_log.jsonl (руки), "
+                             "logs\\guard_log.jsonl (страж). "
+                             "Проверь logs\\ (dir/список) или позови filefind. "
+                             "Выбери ДРУГОЙ путь из своих инструментов "
+                             "или честно назови блокер.]"
+                             % (_k66_name, str(acted.text)[:200]))
+                    continue
+                return acted
+            raw_ans = decision.get("answer")
+            ans = "" if raw_ans is None else (
+                raw_ans if isinstance(raw_ans, str) else str(raw_ans))
+            # Ф83 «ПЕРЕВОДЧИК КЛЮЧА»: мозг ответил под чужим ключом —
+            # прочитать ДО укола: честный ответ за одну генерацию,
+            # без второй минуты ретрая (урок дня-12: 21 ток «почему
+            # или проверка?» сгорел, а слова были — просто в другом поле)
+            if not ans.strip():
+                saved = _salvage_answer(decision)
+                if saved:
+                    _lesson("мозг-не-тот-ключ",
+                            "прочитал под чужим ключом: %.120s"
+                            % (getattr(self.brain, "last_raw", "") or ""))
+                    ans = saved
+            if not ans.strip() and _attempt == 1:
+                _lesson("мозг-пустой-ответ", user_text[:120])
+                # Ф82: укол знает болезнь — по сырой улике (Ф81) он
+                # называет модели, ЧТО именно было не так: русский
+                # ключ, null, пустая строка. Общий укол «ответь по
+                # существу» лечил наугад — и вторая попытка
+                # повторяла первую (живой лог 24.11, дважды пусто)
+                nudge = _nudge_empty_for(
+                    getattr(self.brain, "last_raw", ""))
+                continue
+            _parrot = _parroted_template(ans)
+            _parrot_user = _is_parrot_of_user(ans, user_text)
+            if _attempt == 1 and (_parrot or _parrot_user or any(
+                    _is_echo(ans, prev) for prev in recent_answers)):
+                _lesson("мозг-шпаргалка" if _parrot else
+                        ("мозг-попугай" if _parrot_user
+                         else "мозг-зацикливание"),
+                        user_text[:120])
+                nudge = (_NUDGE_PARROT if _parrot else
+                         (_NUDGE_PARROT_USER if _parrot_user
+                          else _NUDGE_ECHO))
+                continue
+            # КРУГ66: «Скажи — запущу и посмотрю, что выйдет?» — не
+            # ответ, а незавершённая задача (закон доделки). Один
+            # переспрос с уколом; упорствовала — честно наружу: мозг
+            # имеет право на вопрос, но не вместо действия.
+            if _attempt == 1 and _asks_permission(ans):
+                _lesson("вопрос-разрешение",
+                        "мозг спрашивает вместо действия: %.120s" % ans)
+                nudge = _NUDGE_ASK
+                continue
+            break
+        # СКОРОСТЬ v1: штамп несёт и токены — «40,2 с · мозг · 84 ток»;
+        # снова две минуты? по токенам сразу видно, кто съел время.
+        # Фишка аудита-2: и ПРОМПТ-тоже — «165,8 с · мозг · 273 ток
+        # · промпт 2100»: большой промпт = долгий префикс, диагноз
+        # виден без консоли (штамп 22.11: 165,8 с при 273 ток — это
+        # промпт так думал, а не декод разошёлся)
+        usage = getattr(self.brain, "last_usage", None)
+        tok = None
+        ptok = None
+        if isinstance(usage, dict):
+            try:
+                tok = int(usage.get("completion_tokens") or 0) or None
+            except (TypeError, ValueError):
+                tok = None
+            try:
+                ptok = int(usage.get("prompt_tokens") or 0) or None
+            except (TypeError, ValueError):
+                ptok = None
+        meta: dict = {}
+        if tok:
+            meta["tok"] = tok
+        if ptok:
+            meta["ptok"] = ptok
+        # Раунд 3, №9 лечится честностью дважды: пустой ответ после
+        # ретрая — честный сбой с путём лечения («хвост brain пустой
+        # ответ»), эхо после укола — признание («Я зациклилась»),
+        # которому Создатель сам учил в живом разговоре 23.11
+        if not ans.strip():
+            # Ф81 (день-12): сбой несёт УЛИКУ — что мозг прислал в
+            # последней попытке. «Скажи хвост brain» — это путь
+            # лечения, но правда уже здесь: Создатель видит причину
+            # (null? пустые кавычки? чужой ключ?) не отходя от чата
+            raw_ev = (getattr(self.brain, "last_raw", "") or "").strip()
+            ev = (" Вот что мозг прислал в последней попытке: "
+                  + raw_ev[:160]) if raw_ev else""
+            return Reply("мозг вернулся с пустым ответом дважды — это сбой, "
+                         "а не пауза. Скажи «хвост brain пустой ответ» — "
+                         "покажу лог, или повтори ход." + ev, "brain", None,
+                         meta=meta or None)
+        if _parroted_template(ans):
+            # Ф164: шпаргалка дома — не ответ. Честное признание + путь
+            # лечения; кэш ответов её не помнит (повторять подсказку
+            # нечего — она и так в каждом «почини»)
+            return Reply("Я повторила шпаргалку дома вместо своего ответа. "
+                         "Скажи «ответь иначе» — подумаю заново.",
+                         "brain", None, meta=meta or None)
+        if _is_parrot_of_user(ans, user_text):
+            # Ф178: попугай Создателя — не ответ. Честное признание +
+            # путь лечения; в кэш не пишем (чужие слова не воспоминание)
+            return Reply("Я повторила твои слова вместо своего ответа. "
+                         "Скажи «ответь иначе» — подумаю заново.",
+                         "brain", None, meta=meta or None)
+        if any(_is_echo(ans, prev) for prev in recent_answers):
+            return Reply("Я зациклилась и повторила прошлый ответ. "
+                         "Скажи «ответь иначе» — и я попробую заново.",
+                         "brain", None, meta=meta or None)
+        # Ф41: чистый ответ мозга ложится в память ответов — в
+        # следующий раз Марфа вспомнит его мгновенно. Не помнятся:
+        # действия (повторить слова без дела — врать о мире) и сбои
+        # (они вернулись раньше по своим путям). Броня: память
+        # упала — ход уже отвечен, просто без воспоминаний.
+        try:
+            # КРУГ64: обрезанный ответ — не воспоминание: «продолжи»
+            # долечивает обрыв, а кэш законсервировал бы его навсегда
+            if _cache_key and not (isinstance(decision, dict)
+                                   and decision.get("обрезан")):
+                answercache.store(_cache_key, ans)
+        except Exception as e:
+            _lesson("память-ответов-не-записалась",
+                    "%s: %s" % (type(e).__name__, e))
+        return Reply(ans, "brain", None, meta=meta or None)
+
+===== tasks.start =====
+def start(goal, steps, parent_msg=None):
+    """Взять задачу в работу. Активная была — отменяется с отчётом (3.2)."""
+    with _LOCK:
+        st = _load()
+        cancelled = None
+        old = _find_active(st)
+        if old is not None:
+            cancelled = _report(old, "cancelled",
+                                "Вытеснена новой задачей: " + str(goal or "")[:80])
+        t = {
+            "id": _new_id(st, "t"),
+            "goal": str(goal or "").strip(),
+            "status": "in_work",
+            "steps": _norm_steps(steps),
+            "artifacts": [],
+            "report": None,
+            "parent_msg": parent_msg,
+            "created": _now(),
+            "updated": _now(),
+            "pause_note": None,
+        }
+        if t["steps"]:
+            t["steps"][0]["status"] = "current"
+        st["tasks"].append(t)
+        _save(st)
+        out = {"ok": True, "task": _copy(t)}
+        if cancelled:
+            out["cancelled_previous"] = cancelled
+        # КРУГ 58 (ТЗ «Живой диалог»): ход задачи — в живой диалог (мост)
+        try:
+            from core import dialog_bridge as _k58_db
+            _k58_db.записать("задача «%s» начата (%d шагов)" % (
+                str(goal), len(t.get("шаги") or [])),
+                задача=str(goal))
+        except Exception:
+            pass
+        return out
+
+===== tasks: функции с 'прогресс' =====
+---- _к60_прогресс ----
+def _к60_прогресс(текст, задача=None):
+    """Доклад задачи — живой ⟳-карточкой через мост круга 58.
+    Сбой моста не рвёт работу: задача важнее отчёта о ней."""
+    try:
+        from core import dialog_bridge as _к60_мост
+        return bool(_к60_мост.записать(текст, задача=задача))
+    except Exception:
+        return False
+
+---- _к60_тихий_мост ----
+def _к60_тихий_мост():
+    """Заглушить мост на один ход (тихий старт) — вернуть функцию отката.
+    Панель зовёт on_repeat СЕРЕДИ хода: карточка «задача начата» не
+    должна писать прогресс до ходов user/assistant — сквозная нумерация
+    круга 58 не должна сдвигаться."""
+    try:
+        import core.dialog_bridge as _к60_мост
+        старый = _к60_мост.записать
+        _к60_мост.записать = lambda *a, **kw: True
+
+        def _вернуть():
+            try:
+                _к60_мост.записать = старый
+            except Exception:
+                pass
+        return _вернуть
+    except Exception:
+        return lambda: None
+
+---- _сказать ----
+def _сказать(текст, задача=None):
+    """Доклад задач в самый живой диалог; сессий нет — тихо мимо."""
+    try:
+        from core.dialog import DialogStore
+        папка = _ФАЙЛ.parent / "dialog"
+        магазин = DialogStore(data_dir=папка)
+        лучший, время = None, -1.0
+        for п in магазин.dir.glob("session_*.json"):
+            т = п.stat().st_mtime
+            if т > время:
+                лучший, время = п.stem[len("session_"):], т
+        if not лучший:
+            return False
+        мета = {"src": "задачи"}
+        if задача:
+            мета["задача"] = str(задача)[:32]
+        магазин.append(лучший, "assistant", str(текст)[:800], мета)
+        return True
+    except Exception:
+        return False
+
+---- _тихий_старт ----
+def _тихий_старт(название, шаги):
+    """Завести задачу БЕЗ прогресс-записи в диалог.
+
+    Для страж-мостика (on_repeat): его вызывает панель СЕРЕДИ хода,
+    до записи user/assistant-ходов — мост круга 58 не должен писать
+    прогресс в сессию в этот момент (сдвинет сквозную нумерацию
+    круга 58). Ответ Марфы сам сообщает о задаче — прогресс-ход
+    здесь лишний; шаги задачи доложатся своим чередом.
+    """
+    данные = _прочитать()
+    задача = {"название": str(название), "шаги": list(шаги or []),
+              "готово": []}
+    данные["задачи"].append(задача)
+    _записать(данные)
+    return задача
+
+---- cancel_active ----
+def cancel_active(причина=""):
+    """Стоп-слово Создателя: активная задача закрывается с докладом.
+    Родной cancel() пишет честный отчёт в задачу (движок круга 52)."""
+    т = активная()
+    if т is None:
+        return "Активной задачи нет — останавливать нечего."
+    рез = cancel(str(причина or "слово Создателя"), task_id=т.get("id"))
+    if not (рез or {}).get("ok"):
+        return ("Задачу остановить не вышло: %s"
+                % ((рез or {}).get("reason") or "непонятный отказ движка"))
+    цель = str(т.get("goal") or "")[:60]
+    _к60_прогресс("Задача «%s» остановлена по слову Создателя." % цель,
+                  задача=цель)
+    return ("Задача «%s» остановлена. Скажи новую просьбу — начну заново."
+            % цель)
+
+---- start ----
+def start(goal, steps, parent_msg=None):
+    """Взять задачу в работу. Активная была — отменяется с отчётом (3.2)."""
+    with _LOCK:
+        st = _load()
+        cancelled = None
+        old = _find_active(st)
+        if old is not None:
+            cancelled = _report(old, "cancelled",
+                                "Вытеснена новой задачей: " + str(goal or "")[:80])
+        t = {
+            "id": _new_id(st, "t"),
+            "goal": str(goal or "").strip(),
+            "status": "in_work",
+            "steps": _norm_steps(steps),
+            "artifacts": [],
+            "report": None,
+            "parent_msg": parent_msg,
+            "created": _now(),
+            "updated": _now(),
+            "pause_note": None,
+        }
+        if t["steps"]:
+            t["steps"][0]["status"] = "current"
+        st["tasks"].append(t)
+        _save(st)
+        out = {"ok": True, "task": _copy(t)}
+        if cancelled:
+            out["cancelled_previous"] = cancelled
+        # КРУГ 58 (ТЗ «Живой диалог»): ход задачи — в живой диалог (мост)
+        try:
+            from core import dialog_bridge as _k58_db
+            _k58_db.записать("задача «%s» начата (%d шагов)" % (
+                str(goal), len(t.get("шаги") or [])),
+                задача=str(goal))
+        except Exception:
+            pass
+        return out
+
+---- step ----
+def step(now=None):
+    """КРУГ 60/65: один шаг активной задачи (расписание «tasks-step»).
+
+    Мозг жив — шаг делает он: короткий рабочий промпт, заметка в
+    задачу (note шага), прогресс — живой ⟳-карточкой (у родного
+    step_done моста нет — круг 58 не дошил, докладываю сам). Мозг
+    молчит — задача честно ждёт: после трёх тихих шагов подряд один
+    доклад Создателю (без спама). Финиш — артефакт-отчёт + итог.
+    """
+    now = now or _dt60.datetime.now()
+    try:
+        from core import sleep as _к60_сон
+        if _к60_сон.is_asleep(now):
+            return "дом спит — задачи подождут утра"
+    except Exception:
+        pass
+    конт = _к60_контроль()
+    день = now.strftime("%Y-%m-%d")
+    if конт.get("день") != день:
+        конт = {"день": день, "шагов": 0, "тихих": 0}
+    if (конт.get("шагов") or 0) >= _К60_МАКС_ШАГОВ:
+        return "лимит шагов на день — завтра продолжу"
+    т = активная()
+    if т is None:
+        return "нет активной задачи"
+    цель = str(т.get("goal") or т.get("id") or "")[:80]
+    i, имя_шага = _к60_текущий_шаг(т)
+    всего = len(т.get("steps") or [])
+    if i is None:
+        return _к60_финиш(т)      # шагов не осталось — время отчёта
+    заметка = ""
+    try:
+        from core.brain import BrainClient
+        клиент = BrainClient()
+        if not клиент.health():
+            raise RuntimeError("мозг молчит")
+        заметка = str(клиент.chat(
+            [{"role": "system",
+              "content": "Ты — Марфа, домашний организм. Рабочий ход: "
+                         "делай шаг задачи коротко и по делу."},
+             {"role": "user",
+              "content": ("Ты работаешь над задачей «%s» (шаг %d из %d). "
+                          "Шаг: «%s». Сделай этот шаг и ответь двумя-тремя "
+                          "предложениями: что конкретно сделала и что из "
+                          "этого вышло. Без вступлений."
+                          % (цель, i + 1, всего, имя_шага))}],
+            gen_tokens=200)).strip()[:600]
+        конт["тихих"] = 0
+    except Exception as причина:
+        конт["тихих"] = (конт.get("тихих") or 0) + 1
+        if конт["тихих"] >= _К60_ПОПЫТКИ:
+            _к60_прогресс("Мозг молчит — задача «%s» ждёт его, чтобы "
+                          "двинуться дальше." % цель, задача=цель)
+            конт["тихих"] = 0
+        _к60_контроль_записать(конт)
+        return "шаг ждёт мозг: %s" % причина
+    рез = step_done(i, note=заметка[:200], task_id=т.get("id"))
+    if not (рез or {}).get("ok"):
+        _к60_контроль_записать(конт)
+        return "шаг не закрылся: %s" % ((рез or {}).get("reason") or "?")
+    конт["шагов"] = (конт.get("шагов") or 0) + 1
+    _к60_контроль_записать(конт)
+    фраза = ""
+    for ч in заметка.replace("!", ".").split("."):
+        ч = ч.strip()
+        if ч:
+            фраза = ч
+            break
+    _к60_прогресс("Задача «%s»: шаг %d/%d — %s"
+                  % (цель, i + 1, всего, (фраза[:160] or "сделан")),
+                  задача=цель)
+    т2 = (рез.get("task") or {})
+    шаги2 = т2.get("steps") or []
+    if шаги2 and all(s.get("status") == "done" for s in шаги2):
+        return _к60_финиш(т2)
+    return "шаг %d/%d закрыт" % (i + 1, всего)
+
+===== config: мозг/сеть =====
+BRAIN_URL = os.environ.get("MARFA_BRAIN_URL") or f"http://127.0.0.1:{PORT_BRAIN}"
+# мозг и горло живут ТОЛЬКО на loopback. MARFA_BRAIN_URL/MARFA_THROAT_URL —
+BRAIN_URL = (os.environ.get("MARFA_BRAIN_URL")
+if os.environ.get("MARFA_BRAIN_URL"):
+    _loopback_url(BRAIN_URL, "MARFA_BRAIN_URL")
+===== Memory (core.memory) =====
+    def remember(self, text: str, tags: Optional[list[str]] = None,
+                 importance: float = 1.0, ttl_hours: Optional[float] = None,
+                 links: Optional[list[str]] = None) -> dict:
+        """Запомнить. Дедуп: тот же нормализованный текст обновляет существующую запись."""
+        text = text.strip()
+        if not text:
+            raise ValueError("пустой текст помнить нельзя")
+        norm = _norm(text)
+        now = self._now()
+        expire = now + (ttl_hours if ttl_hours is not None else self.ttl_hours) * 3600
+        # Дедуп — ТОЧНЫЙ поиск по norm (H1 аудита: без полного скана
+        # коллекции на каждый remember; M8: старые записи без norm
+        # находятся досчётом внутри find_by_norm)
+        dup = self._backend().find_by_norm(norm)
+        if dup is not None and self._alive(dup):
+            # M2 аудита: tags=[] — честная очистка, а не «оставить как было»
+            patch = {"text": text,
+                     "tags": tags if tags is not None else (dup.get("tags") or []),
+                     "importance": max(importance, float(dup.get("importance", 1))),
+                     "expire_at": expire, "updated_at": now, "hits": dup.get("hits", 0)}
+            self._backend().update(dup["id"], patch)
+            dup.update(patch)
+            return dup
+        rec = {
+            "id": uuid.uuid4().hex[:12],
+            "text": text,
+            "norm": norm,
+            "tags": tags or [],
+            "importance": float(importance),
+            "created_at": now,
+            "updated_at": now,
+            "expire_at": expire,
+            "hits": 0,
+            "links": links or [],
+        }
+        if self.backend:
+            self.backend.add(rec)
+        else:
+            self.fallback.add(rec)
+        return rec
+
+    def recent(self, since_ts: float, limit: int = 5) -> list[dict]:
+        """Живые записи, созданные ПОСЛЕ since_ts (Ф4 «что нового»).
+        Свежие — сверху (created_at по убыванию). Битые created_at —
+        мимо: дайджест строится из честных дат, а не из мусора."""
+        out = []
+        for rec in self._records():
+            if not self._alive(rec):
+                continue
+            created = _ts(rec.get("created_at"))
+            if created is not None and created > since_ts:
+                out.append(rec)
+        out.sort(key=lambda r: _ts(r.get("created_at")) or 0.0, reverse=True)
+        return out[:limit]
+
+===== tests/conftest.py (первые 120 строк) =====
+# -*- coding: utf-8 -*-
+"""tests/conftest.py — ЗАКОН ПЕСОЧНИЦЫ (день-9, 24.11): каждый тест
+живёт в СВОЁМ data/ и logs/, живой дом не течёт в тесты, тесты — в дом.
+
+Урок Ф41 «память ответов»: это орган КАЖДОГО хода, и тест, не патчивший
+DATA_DIR, прочитал ответ, сохранённый ЧУЖИМ тестом («Помню — уже
+отвечала» вместо свежего хода к мозгу) — протечка шла молча, через
+общий файл. Автопесочница закрывает класс проблем разом: ленивые пути
+(закон reminders: Path(config.DATA_DIR) / …) следуют за патчем, а
+тесты, которым нужен свой путь, патчат его сами — их monkeypatch
+ложится ПОВЕРХ автопесочницы (та же фикстура, позже — значит главнее).
+"""
+import pathlib
+
+import pytest
+
+from core import config, repair
+
+# КРУГ 50 «ПЕСОЧНИЦА БЕЗ ДЫР» (разбор «389/384 failed» дома, 14–16.12):
+# снимок НАСТОЯЩЕГО дома берётся НА ИМПОРТЕ conftest — ДО любых патчей
+# (к моменту первой фикстуры HOME_DIR уже могли пересадить). Константа
+# состояния, вычисленная на импорте от HOME_DIR, — дыра изоляции ПО
+# ОПРЕДЕЛЕНИЮ: ручной список выше кончился (круг 49 добавил
+# INTERCEPTOR_MAP_FILE — мимо списка), и батарея дома читала настоящий
+# dev-дом, копивший состояние с 30.11: отравленная карта Создателя
+# роняла живые якоря маршрутизации при зелёном эталоне станции.
+_REAL_HOME = config.HOME_DIR
+# Код — канон, не состояние (прецедент круга 35: фикстура home никогда
+# не трогала CORE_DIR): живое дерево модулей не пересаживаем.
+_REBIND_SKIP = {"CORE_DIR"}
+
+
+@pytest.fixture(autouse=True)
+def _sandbox(tmp_path, monkeypatch):
+    """Автопесочница: data/ и logs/ каждого теста — в его tmp_path.
+
+    Только каталоги, о которых дом пишет НА КАЖДОМ ходу (лениво от
+    DATA_DIR/LOGS_DIR); константы, вычисленные на импорте (NOTES_FILE
+    и родня), тесты патчат явно, как и раньше — у каждого круга своя
+    песочница, закон не меняется, только подстилается страховка.
+
+    КРУГ 36 (аудит brain 329): скорость дозвона мозга в тестах —
+    ЗДЕСЬ, а не веткой PYTEST_CURRENT_TEST в боевом коде (переменную
+    окружения наследуют дочерние процессы run_python — тестовая ветка
+    попадала в прод). Батарея не спит 45 с ради симуляции погрузки.
+    """
+    data = tmp_path / "data"
+    logs = tmp_path / "logs"
+    monkeypatch.setattr(config, "DATA_DIR", data)
+    monkeypatch.setattr(config, "LOGS_DIR", logs)
+    monkeypatch.setattr(config, "BRAIN_LOG_FILE", logs / "brain_log.jsonl")
+    monkeypatch.setattr(config, "BRAIN_CONNECT_BACKOFF_SEC", 0)
+    # КРУГ 36: журнал уроков — тоже песочница. EVOLUTION_DIR вычислен на
+    # импорте от dev-дома (/home/z/marfa_dev на берегу, C:\Marfa — на
+    # станции): БЕЗ этой строки уроки батарей утекали в НАСТОЯЩИЙ
+    # журнал, прорастали правилами в состояние дома и рвали чужие
+    # якоря диеты (живой случай круга 36: «уроков за сутки: 1263»)
+    monkeypatch.setattr(config, "EVOLUTION_DIR", data / "evolution")
+    # КРУГ 40 (№479): журнал событий переехал под замок стража —
+    # journal/events.jsonl; без патча батареи читали бы и писали бы в
+    # НАСТОЯЩИЙ журнал dev-дома (журнал событий и книга заповедей —
+    # теперь одна песочница: JOURNAL_DIR + LESSONS_FILE лениво читаются)
+    monkeypatch.setattr(config, "JOURNAL_DIR", tmp_path / "journal")
+    monkeypatch.setattr(config, "LESSONS_FILE",
+                        tmp_path / "journal" / "lessons.json")
+    # КРУГ 36: резолюции и файлы органов — тоже песочница. Эти константы
+    # вычислены на импорте: тесты калитки/глаз/ремонта писали
+    # screen_watch.json, self_write.json и родню в НАСТОЯЩИЙ dev-дом —
+    # и состояние дома (которое их читает) росло, рвая чужие якоря
+    # диеты. Потребители читают константы лениво — патч ложится
+    # поверх, тесты со своими патчами — ещё выше (закон песочницы).
+    monkeypatch.setattr(config, "SCREEN_WATCH_FILE", data / "screen_watch.json")
+    monkeypatch.setattr(config, "SELF_WRITE_FILE", data / "self_write.json")
+    monkeypatch.setattr(config, "HANDS_ENABLED_FILE", data / "hands_enabled.json")
+    monkeypatch.setattr(config, "SLEEP_FILE", data / "sleep.json")
+    monkeypatch.setattr(config, "GATE_ROTATE_FILE", data / "gate_rotate.json")
+    # КРУГ 50: общий переезд — ВСЕ импорт-константы-пути под настоящим
+    # домом живут в песочнице ЭТОГО теста, по корню, а не по списку
+    # (INTERCEPTOR_MAP_FILE, DOCTRINE_FILE, NOTES_FILE и вся родня —
+    # будущие константы тоже). Ручные патчи выше остаются: значения те
+    # же, слой — тот же закон; патчи тестов ложатся ПОВЕРХ — позже
+    # значит главнее (закон песочницы круга 35 не меняется).
+    for _name in dir(config):
+        if not _name.isupper() or _name in _REBIND_SKIP:
+            continue
+        _val = getattr(config, _name)
+        if not isinstance(_val, pathlib.Path):
+            continue
+        try:
+            _rel = _val.relative_to(_REAL_HOME)
+        except ValueError:
+            continue          # путь вне настоящего дома — не состояние
+        monkeypatch.setattr(config, _name, tmp_path / _rel)
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    """Изолированный дом (круг 35: общий для всех круговых якорей):
+    ремонт не трогает файлы станции, слуга «на посту» по шву."""
+    monkeypatch.setattr(config, "HOME_DIR", tmp_path)
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")
+    monkeypatch.setattr(config, "LOGS_DIR", tmp_path / "logs")
+    monkeypatch.setattr(config, "MODELS_DIR", tmp_path / "models")
+    monkeypatch.setattr(config, "PATCHES_DIR", tmp_path / "data" / "patches")
+    monkeypatch.setattr(config, "REPAIR_LOG_FILE",
+                        tmp_path / "logs" / "repair_log.jsonl")
+    monkeypatch.setattr(config, "GUARD_LOG_FILE",
+                        tmp_path / "logs" / "guard_log.jsonl")
+    monkeypatch.setattr(config, "CANARIES_FILE",
+                        tmp_path / "data" / "canaries.json")
+    # слуга всегда «на посту» — реальный сервер не нужен
+    monkeypatch.setattr(repair, "ensure_server",
+                        lambda wait_secs=None: (True, "кодер на посту (шов)"))
+    monkeypatch.setattr(repair, "release", lambda: "кодер лёг (шов)")
+    return tmp_path
+===== _client из test_dialog_k58 =====
+def _client():
+    from web.app import app
+    return app.test_client()
+
+
+def _cleanup(*sids):
+    from web.app import DIALOGS
+    for sid in sids:
+        try:
+            DIALOGS._path(sid).unlink()
+        except Exception:
+            pass
+        try:
+            (Path("data") / "context" / (sid + ".json")).unlink()
+        except Exception:
+            pass
+
+
+def test_chat_roundtrip_numbers_and_reply_to():
+    c = _client()
+    try:
+        r1 = c.post("/api/chat", json={"text": "первый вопрос",
+                                       "session": "test_k58_a"})
+        d1 = r1.get_json()
+        assert r1.status_code == 200, d1
+        assert d1["номер_вопроса"] == 1 and d1["номер_ответа"] == 2, d1
+        r2 = c.post("/api/chat", json={"text": "второй — ответ на первый",
+                                       "session": "test_k58_a",
+                                       "reply_to": 1})
+        d2 = r2.get_json()
+        assert d2["родитель"] == 1, d2
+        assert d2["номер_вопроса"] == 3 and d2["номер_ответа"] == 4, d2
+        from core import agent
+        assert agent.LAST["reply_to"] == 1, agent.LAST
+        assert "[ОТВЕТ-НА №1:" in agent.LAST["текст"], agent.LAST["тек
